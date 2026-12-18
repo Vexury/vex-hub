@@ -44,3 +44,4 @@ Quellen: https://developers.openai.com/codex/hooks (leitet auf https://learn.cha
 - [ ] Gilt bei Claude Code unter Windows ohne Git Bash dieselbe Befehlszeile (PowerShell)? Python-Aufruf mit Anführungszeichen dort testen.
 - [ ] Exakte SessionStart-JSON-Form von Claude Code gegen den vollständigen Doku-Abschnitt prüfen (hier abgeleitet).
 - [ ] Wird eine Junction für Skill-Ordner von Claude Code und Codex gefolgt, oder braucht es Symlinks?
+- [ ] Hook-Befehl mit Leerzeichen im Pfad (zum Beispiel `C:/Users/Jörg Müller`) unter Windows PowerShell: ein führender Text in Anführungszeichen wird dort als Ausdruck gewertet, der Befehl scheitert. Der Motor setzt Anführungszeichen nur bei Leerzeichen, getestet sind cmd und Git Bash; PowerShell nur für Pfade ohne Leerzeichen. Ersatz bei Bedarf: Aufruf mit `&` voranstellen.

@@ -1,3 +1,5 @@
 from types import ModuleType
 
-ADAPTERS: dict[str, ModuleType] = {}
+from hub.adapters import claude
+
+ADAPTERS: dict[str, ModuleType] = {"claude": claude}

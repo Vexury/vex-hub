@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from pathlib import Path
 
-from hub import cockpit, events, projects, wiki
+from hub import adapters, cockpit, events, projects, skills, wiki
 from hub.paths import load_paths
 
 COMMANDS = {
@@ -48,6 +48,28 @@ def _context(args: argparse.Namespace) -> int:
     return 0
 
 
+def _hook(args: argparse.Namespace) -> int:
+    try:
+        text = sys.stdin.buffer.read().decode("utf-8", "replace")
+        out, err, code = events.run_hook(args.agent, args.event, text, load_paths())
+        if out:
+            sys.stdout.write(out)
+        if err:
+            sys.stderr.write(err)
+        return code
+    except Exception:
+        return 0
+
+
+def _link_skills(args: argparse.Namespace) -> int:
+    paths = load_paths()
+    for adapter in adapters.ADAPTERS.values():
+        if adapter.installed(paths):
+            for line in skills.link_all(paths, adapter.SKILLS_DIR(paths.home)):
+                print(line)
+    return 0
+
+
 def _project_add(args: argparse.Namespace) -> int:
     try:
         steps = projects.add_project(load_paths(), args.name, Path(args.path), args.wiki)
@@ -79,6 +101,12 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "context":
             p.add_argument("--cwd", help="Arbeitsordner, Standard ist der aktuelle Ordner")
             p.set_defaults(func=_context)
+        if name == "hook":
+            p.add_argument("agent")
+            p.add_argument("event", choices=["session-start", "pre-tool", "post-tool"])
+            p.set_defaults(func=_hook)
+        if name == "link-skills":
+            p.set_defaults(func=_link_skills)
         if name == "project":
             psub = p.add_subparsers(dest="project_command", metavar="<aktion>", required=True)
             add = psub.add_parser("add", help="Projekt verknüpfen", description="Projekt verknüpfen")
