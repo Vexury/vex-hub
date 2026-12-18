@@ -1,17 +1,15 @@
-import subprocess
 from pathlib import Path
 
+from hub import gitrun
 from hub.wiki import (SOON_DAYS, STALE_DAYS, MAX_LINE, MAX_PAGE_BYTES, Deadline, Dependency,
                       blocked_keys, deadlines, dependencies, maintenance, open_items)
 
 
 def uncommitted(repo: Path) -> list[str]:
-    try:
-        out = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=all"],
-                             capture_output=True, text=True, encoding="utf-8", timeout=20).stdout
-    except (OSError, subprocess.SubprocessError):
+    result = gitrun.git(["status", "--porcelain", "-z", "--untracked-files=all"], repo, timeout=20)
+    if result is None or result.returncode != 0:
         return []
-    return [ln[3:] for ln in out.splitlines() if len(ln) > 3]
+    return [path for _, path in gitrun.status_entries(result.stdout)]
 
 
 def _when(d: Deadline, today):

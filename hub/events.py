@@ -46,11 +46,16 @@ def build_context(event: Event, paths: HubPaths, *, include_profile: bool, now: 
 
 
 def _link_skills(paths: HubPaths, skills_dir: Path) -> None:
-    try:
-        from hub import skills
-    except ImportError:
-        return
+    from hub import skills
+
     skills.link_all(paths, skills_dir)
+
+
+def _quietly(fn, *args) -> None:
+    try:
+        fn(*args)
+    except Exception:
+        pass
 
 
 def handle(event: Event, paths: HubPaths, *, include_profile: bool, skills_dir: Path | None, now: datetime | None = None) -> Result:
@@ -64,10 +69,10 @@ def handle(event: Event, paths: HubPaths, *, include_profile: bool, skills_dir: 
     if event.kind == "pre_tool":
         deny = guard.check(event)
         if event.tool == "shell":
-            track.pre(paths.content, event)
+            _quietly(track.pre, paths.content, event)
         return Result(deny=deny)
     if event.kind == "post_tool":
-        track.post(paths.content, event)
+        _quietly(track.post, paths.content, event)
     return Result()
 
 

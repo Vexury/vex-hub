@@ -81,11 +81,38 @@ def test_relative_paths_resolve_against_event_cwd(hub_env, tmp_path, monkeypatch
 def test_git_timeout_leaves_tracking_silent(hub_env, monkeypatch):
     c = repo(hub_env)
 
-    def hang(*a, **k):
-        raise subprocess.TimeoutExpired("git", 10)
-
-    monkeypatch.setattr("hub.track.subprocess.run", hang)
+    monkeypatch.setattr("hub.track.gitrun.git", lambda *a, **k: None)
     pre(c, ev("shell"))
     (c / "wiki" / "a.md").write_text("neu\n", encoding="utf-8")
     post(c, ev("shell"))
     assert session_files(c, "s1") == []
+
+
+def test_umlaut_paths_recorded_and_listed(hub_env):
+    c = repo(hub_env)
+    pre(c, ev("shell"))
+    time.sleep(0.01)
+    (c / "wiki" / "Ápfel.md").write_text("neu\n", encoding="utf-8")
+    (c / "wiki" / "küche.md").write_text("neu\n", encoding="utf-8")
+    post(c, ev("shell"))
+    assert sorted(session_files(c, "s1")) == sorted(["wiki/Ápfel.md", "wiki/küche.md"])
+
+
+def test_prune_tolerates_vanishing_files(hub_env, monkeypatch):
+    from pathlib import Path
+
+    from hub import track
+
+    c = repo(hub_env)
+    d = c / ".git" / "session-files"
+    d.mkdir(exist_ok=True)
+    (d / "weg.txt").write_text("x\n", encoding="utf-8")
+    real_stat = Path.stat
+
+    def vanish(self, *a, **k):
+        if self.name == "weg.txt":
+            raise FileNotFoundError(self)
+        return real_stat(self, *a, **k)
+
+    monkeypatch.setattr(Path, "stat", vanish)
+    track._prune(c)

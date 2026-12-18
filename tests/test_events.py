@@ -111,3 +111,23 @@ def test_context_command_prints_project_page(hub_env, tmp_path, monkeypatch, cap
     assert cli.main(["context", "--cwd", str(real)]) == 0
     out = capsys.readouterr().out
     assert "# app" in out and "## Profil" in out and "Hub-Session" not in out
+
+
+def test_guard_deny_survives_track_failure(hub_env, monkeypatch, tmp_path):
+    def boom(*a, **k):
+        raise RuntimeError("kaputt")
+
+    monkeypatch.setattr(events.track, "pre", boom)
+    monkeypatch.setattr(events.track, "post", boom)
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text("X=1\n", encoding="utf-8")
+    payloads = {
+        "claude": {"session_id": "s", "cwd": str(work), "tool_name": "Bash", "tool_input": {"command": "cat .env"}},
+        "codex": {"session_id": "s", "cwd": str(work), "tool_name": "Bash", "tool_input": {"command": "cat .env"}},
+    }
+    out, err, code = events.run_hook("claude", "pre-tool", json.dumps(payloads["claude"]), hub_env)
+    assert json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    out, err, code = events.run_hook("codex", "pre-tool", json.dumps(payloads["codex"]), hub_env)
+    assert code == 2 and ".env" in err
+    assert events.run_hook("claude", "post-tool", json.dumps(payloads["claude"]), hub_env) == ("", "", 0)

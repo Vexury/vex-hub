@@ -1,9 +1,9 @@
 import json
 import os
-import subprocess
 import time
 from pathlib import Path
 
+from hub import gitrun
 from hub.events import Event
 
 MAX_AGE = 7 * 86400
@@ -20,21 +20,16 @@ def _safe(s) -> str:
 
 
 def _snapshot(content: Path) -> dict | None:
-    try:
-        out = subprocess.run(["git", "-C", str(content), "status", "--porcelain", "-z", "--untracked-files=all"],
-                             capture_output=True, text=True, timeout=10).stdout
-    except (subprocess.SubprocessError, OSError):
+    result = gitrun.git(["status", "--porcelain", "-z", "--untracked-files=all"], content, timeout=10)
+    if result is None or result.returncode != 0:
         return None
     snap = {}
-    for entry in out.split("\0"):
-        if len(entry) < 4:
-            continue
-        path = entry[3:]
+    for xy, path in gitrun.status_entries(result.stdout):
         try:
             st = (content / path).stat()
-            snap[path] = [entry[:2], st.st_mtime_ns, st.st_size]
-        except OSError:
-            snap[path] = [entry[:2], None, None]
+            snap[path] = [xy, st.st_mtime_ns, st.st_size]
+        except (OSError, ValueError):
+            snap[path] = [xy, None, None]
     return snap
 
 
@@ -49,8 +44,16 @@ def _rel(content: Path, file_path: str, cwd: str) -> str | None:
         return None
 
 
+def _encodable(p: str) -> bool:
+    try:
+        p.encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def _record(content: Path, sid: str, paths: list) -> None:
-    paths = [p for p in paths if p and not p.startswith(".git/")]
+    paths = [p for p in paths if p and not p.startswith(".git/") and _encodable(p)]
     if not paths:
         return
     f = _dir(content) / f"{_safe(sid)}.txt"
@@ -67,8 +70,11 @@ def _record(content: Path, sid: str, paths: list) -> None:
 def _prune(content: Path) -> None:
     now = time.time()
     for f in _dir(content).iterdir():
-        if now - f.stat().st_mtime > MAX_AGE:
-            f.unlink(missing_ok=True)
+        try:
+            if now - f.stat().st_mtime > MAX_AGE:
+                f.unlink(missing_ok=True)
+        except OSError:
+            continue
 
 
 def pre(content: Path, event: Event) -> None:

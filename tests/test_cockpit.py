@@ -121,3 +121,12 @@ def test_full_long_line_message_keeps_commas(tmp_path):
     page(tmp_path, "a,b", "# A\nStand: 2026-09-01\n## Fakten\n- " + "x" * 1300 + "\n")
     out = cockpit.full(load(tmp_path), TODAY, tmp_path)
     assert "- Logbuch-Verdacht, Zeile über 1.200 Zeichen: a,b:4 (1302 Zeichen), auf den aktuellen Stand verdichten" in out
+
+
+def test_uncommitted_lists_umlaut_names_unquoted(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    init_repo(repo)
+    (repo / "Ápfel.md").write_text("a", encoding="utf-8")
+    (repo / "küche.md").write_text("b", encoding="utf-8")
+    assert sorted(cockpit.uncommitted(repo)) == sorted(["Ápfel.md", "küche.md"])

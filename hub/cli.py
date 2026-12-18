@@ -1,4 +1,6 @@
 import argparse
+import contextlib
+import io
 import sys
 from datetime import date, datetime
 
@@ -17,11 +19,6 @@ COMMANDS = {
     "context": "Session-Start-Kontext ausgeben (Ersatz für Agenten ohne Hooks)",
     "link-skills": "Skills in die Agent-Ordner verlinken",
 }
-
-
-def _unavailable(args: argparse.Namespace) -> int:
-    print("Noch nicht verfügbar.", file=sys.stderr)
-    return 1
 
 
 def _cockpit(args: argparse.Namespace) -> int:
@@ -78,6 +75,9 @@ def _guarded(run) -> int:
     except setup.SetupError as exc:
         print(str(exc), file=sys.stderr)
         return 1
+    except OSError as exc:
+        print(f"Fehler: {exc}", file=sys.stderr)
+        return 1
 
 
 def _init(args: argparse.Namespace) -> int:
@@ -122,7 +122,6 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", metavar="<befehl>", required=True)
     for name, text in COMMANDS.items():
         p = sub.add_parser(name, help=text, description=text)
-        p.set_defaults(func=_unavailable)
         if name == "cockpit":
             p.add_argument("--full", action="store_true", help="alle Fristen, offenen Punkte und Wartungshinweise")
             p.add_argument("--today", help="YYYY-MM-DD, für Tests")
@@ -161,5 +160,12 @@ def main(argv: list[str]) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    if argv[:1] == ["hook"]:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                args = build_parser().parse_args(argv)
+        except SystemExit:
+            return 0
+        return args.func(args)
     args = build_parser().parse_args(argv)
     return args.func(args)
