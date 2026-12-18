@@ -2,7 +2,9 @@ import argparse
 import sys
 from datetime import date
 
-from hub import cockpit, wiki
+from pathlib import Path
+
+from hub import cockpit, projects, wiki
 from hub.paths import load_paths
 
 COMMANDS = {
@@ -36,6 +38,23 @@ def _cockpit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _project_add(args: argparse.Namespace) -> int:
+    try:
+        steps = projects.add_project(load_paths(), args.name, Path(args.path), args.wiki)
+    except (projects.ProjectError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    for step in steps:
+        print(step)
+    return 0
+
+
+def _project_list(args: argparse.Namespace) -> int:
+    lines = projects.list_projects(load_paths())
+    print("\n".join(lines) if lines else "Keine Projekte.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hub", description="Persönlicher Wissens-Hub für Claude Code und Codex.")
     sub = parser.add_subparsers(dest="command", metavar="<befehl>", required=True)
@@ -47,6 +66,15 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--today", help="YYYY-MM-DD, für Tests")
             p.add_argument("--days", type=int, default=30, help="Zeitraum der Fristen in Tagen")
             p.set_defaults(func=_cockpit)
+        if name == "project":
+            psub = p.add_subparsers(dest="project_command", metavar="<aktion>", required=True)
+            add = psub.add_parser("add", help="Projekt verknüpfen", description="Projekt verknüpfen")
+            add.add_argument("name")
+            add.add_argument("path")
+            add.add_argument("--wiki", help="Name der Wiki-Seite, Standard ist der Projektname")
+            add.set_defaults(func=_project_add)
+            lst = psub.add_parser("list", help="Projekte auflisten", description="Projekte auflisten")
+            lst.set_defaults(func=_project_list)
     return parser
 
 
