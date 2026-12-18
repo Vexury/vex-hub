@@ -1,3 +1,4 @@
+from pathlib import Path
 import json
 from datetime import date
 
@@ -10,6 +11,15 @@ from hub.projects import ProjectError, add_project, list_projects, read_mapping
 
 def _snapshot(folder):
     return sorted((p.relative_to(folder).as_posix(), p.read_bytes() if p.is_file() else None) for p in folder.rglob("*"))
+
+
+def test_add_project_expands_tilde(hub_env, tmp_path, monkeypatch):
+    home = tmp_path / "home2"
+    (home / "code" / "app").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    add_project(hub_env, "app", Path("~/code/app"))
+    assert (hub_env.projects / "app").resolve() == (home / "code" / "app").resolve()
 
 
 def test_add_project_is_idempotent(hub_env, tmp_path):

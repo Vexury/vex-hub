@@ -19,7 +19,7 @@ Der Einrichtungstest `tests/test_e2e_setup.py` führt für beide Agenten `init`,
 
 ## Agenten ohne Start-Hook
 
-`hub context --cwd <ordner>` gibt den Start-Kontext (Cockpit, Projektseite, Profil) auf stdout aus. Die `AGENTS.md` aus der Vorlage weist den Agenten an, das auszuführen, wenn die Zeile `Hub-Session:` fehlt.
+`python <motor>/hub.py context --cwd <arbeitsordner>` gibt den Start-Kontext (Cockpit, Projektseite, Profil) auf stdout aus (mit Alias `hub context --cwd <arbeitsordner>`). Die `AGENTS.md` aus der Vorlage weist den Agenten an, das auszuführen, wenn die Zeile `Hub-Session:` fehlt.
 
 ## Einen weiteren Agenten anschließen
 
@@ -59,6 +59,7 @@ Quellen: https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/
 - Shell unter Windows: Feld `shell` am Hook. `"bash"` ist Standard und startet Git Bash (`sh` auf macOS und Linux). Ist Git Bash nicht installiert, wird PowerShell genommen. Mit `args` (Exec-Form) wird ohne Shell gestartet, dann muss `command` eine echte ausführbare Datei sein, keine `.cmd` oder `.bat`.
 - Skills: persönlich `~/.claude/skills/<name>/SKILL.md`, Projekt `.claude/skills/<name>/SKILL.md`. Frontmatter: `name`, `description` und optionale Felder. Symlinks auf Skill-Ordner werden gefolgt. Junctions sind in der Doku nicht erwähnt, der Motor legt sie unter Windows trotzdem an, weil sie ohne Entwicklermodus funktionieren (nicht gegen Claude Code Doku belegt, siehe offene Punkte).
 - Globale Anweisungen: `~/.claude/CLAUDE.md`.
+- Offen, nicht wörtlich aus der Doku belegt: der Werkzeugname `Read` und `MultiEdit` in den Matchern, die JSON-Antwort `permissionDecision: "deny"` (Quelle wäre https://code.claude.com/docs/en/hooks) und der `@`-Import einer Datei in `~/.claude/CLAUDE.md` (Quelle wäre https://code.claude.com/docs/en/memory). Siehe offene Punkte.
 
 ### Codex CLI
 
@@ -86,6 +87,7 @@ Quellen: https://developers.openai.com/codex/hooks (leitet auf https://learn.cha
 
 - [ ] PowerShell als Hook-Shell bei Claude Code ohne Git Bash: Ein Befehl, der mit einem Text in Anführungszeichen beginnt (Pfad mit Leerzeichen, zum Beispiel `C:/Users/Jörg Müller`), wird dort als Ausdruck gewertet und scheitert. Getestet sind cmd und Git Bash. Ersatz bei Bedarf: dem Befehl in der Konfiguration ein `&` voranstellen.
 - [ ] Schreibt Codex Befehle mit Leerzeichen im Pfad korrekt an `cmd.exe` durch (die Befehlszeile wird in Anführungszeichen umschlossen)? Mit echtem Codex-Lauf prüfen, der Einrichtungstest startet die Befehle nur über `shell=True`.
+- [ ] Claude Code: `Read`, `MultiEdit`, JSON `deny` und `@`-Import gegen die Hooks- und Memory-Doku belegen.
 - [ ] Exakte SessionStart-JSON-Form von Claude Code gegen den vollständigen Doku-Abschnitt prüfen.
 - [ ] Werden Junctions für Skill-Ordner von Claude Code und Codex gefolgt, oder braucht es Symlinks?
 - [ ] `~/.codex/AGENTS.md` als Ort der globalen Codex-Anweisungen gegen die Doku belegen.

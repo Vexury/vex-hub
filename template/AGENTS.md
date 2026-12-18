@@ -3,7 +3,7 @@ Dieses Repo ist mein Wissens-Hub. Sessions hier pflegen das Wiki und arbeiten pr
 
 ## Kontext zu Sessionbeginn
 - Ein Hook liefert Fristen, offene Punkte und die Wiki-Seite des Projekts. Das erkennst du an der Zeile "Hub-Session:".
-- Fehlt zu Sessionbeginn der Hub-Kontext (keine Zeile "Hub-Session:"), zuerst `hub context --cwd <arbeitsordner>` ausführen.
+- Fehlt zu Sessionbeginn der Hub-Kontext (keine Zeile "Hub-Session:"), zuerst `python <motor>/hub.py context --cwd <arbeitsordner>` ausführen (`<motor>` ist der Ordner des Motors, Standard `~/hub-motor`; wo der Alias `hub` existiert, geht `hub context --cwd <arbeitsordner>`).
 - Sobald ein Projekt Thema ist, zuerst `wiki/<name>.md` lesen, dann antworten. Nicht raten.
 - Widerspricht der Code dem Wiki, sag es mir. Dann ist das Wiki veraltet.
 

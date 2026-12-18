@@ -16,14 +16,16 @@ Windows ist der zuerst getestete Pfad, macOS und Linux laufen über die CI.
 
 ## Einrichtung
 
+PowerShell (läuft in Windows PowerShell 5.1 und 7; unter Bash `$HOME` genauso verwendbar):
+
 ```
-git clone <url-dieses-repos> ~/hub-motor
-python ~/hub-motor/hub.py init
-python ~/hub-motor/hub.py project add meine-app ~/code/meine-app
-git -C ~/hub remote add origin <url-deines-privaten-repos>
+git clone <url-dieses-repos> "$HOME/hub-motor"
+python "$HOME/hub-motor/hub.py" init
+python "$HOME/hub-motor/hub.py" project add meine-app "$HOME/code/meine-app"
+git -C "$HOME/hub" remote add origin <url-deines-privaten-repos>
 ```
 
-Danach den Agenten in `~/code/meine-app` starten. Beim Session-Start erscheint die Zeile `Hub-Session:` samt Kontext.
+Fünfter Schritt: den Agenten in `$HOME/code/meine-app` starten. Beim Session-Start erscheint die Zeile `Hub-Session:` samt Kontext.
 
 Was `init` macht:
 
@@ -116,7 +118,7 @@ Wiki-Seiten folgen der Vorlage: Kurzfassung, Fakten, Entscheidungen mit Datum un
 
 Claude Code ist der Referenzpfad. Codex CLI besteht denselben Einrichtungstest, hat aber eine Lücke: Es gibt dort kein eigenes Lese-Werkzeug, Dateien werden über die Shell gelesen. Die Sperre prüft deshalb bei Shell-Befehlen jedes Wort, das wie eine geschützte Datei aussieht und tatsächlich existiert. Das ist Token-Prüfung und umgehbar (zum Beispiel über Skripte oder Variablen). Der Guard ist eine Sicherung gegen Versehen, kein Schutz gegen böse Absicht.
 
-Agenten ohne Start-Hook bekommen den Kontext von Hand: `hub context --cwd <ordner>` gibt dasselbe aus. Die mitgelieferte `AGENTS.md` weist den Agenten an, das zu tun, wenn die Zeile `Hub-Session:` fehlt.
+Agenten ohne Start-Hook bekommen den Kontext von Hand: `python <motor>/hub.py context --cwd <arbeitsordner>` gibt dasselbe aus (`<motor>` ist der Motor-Ordner, Standard `~/hub-motor`; wo der Alias `hub` existiert, reicht `hub context --cwd <arbeitsordner>`). Die mitgelieferte `AGENTS.md` weist den Agenten mit dem vollen Aufruf an, das zu tun, wenn die Zeile `Hub-Session:` fehlt. Der Alias fehlt in der Shell des Agenten meist.
 
 Die Tabelle aller Unterschiede, die Quellen und eine Anleitung zum Anschließen weiterer Agenten stehen in [docs/agenten.md](docs/agenten.md).
 

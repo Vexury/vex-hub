@@ -16,7 +16,7 @@ def test_guard_paths(path, blocked):
 
 def test_guard_edit_tool_and_message():
     msg = check(Event("pre_tool", "s", ".", tool="edit", paths=["ok.md", ".env"]))
-    assert msg == "Zugriff auf geschützte Datei blockiert (.env). Ausnahmen siehe docs/agenten.md."
+    assert msg == "Zugriff auf geschützte Datei blockiert (.env). Abschalten steht in docs/agenten.md des Motor-Repos, Abschnitt \"Die Sperre abschalten\"."
 
 
 def test_guard_other_tools_pass():

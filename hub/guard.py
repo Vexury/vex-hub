@@ -36,7 +36,7 @@ def _exists(token: str, cwd: str) -> bool:
 
 
 def _reason(hit: str) -> str:
-    return f"Zugriff auf geschützte Datei blockiert ({hit}). Ausnahmen siehe docs/agenten.md."
+    return f"Zugriff auf geschützte Datei blockiert ({hit}). Abschalten steht in docs/agenten.md des Motor-Repos, Abschnitt \"Die Sperre abschalten\"."
 
 
 def check(event: Event) -> str | None:

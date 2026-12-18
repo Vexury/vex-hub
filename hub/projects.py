@@ -105,7 +105,7 @@ def _ensure_profile_line(paths: HubPaths, name: str) -> str:
 def add_project(paths: HubPaths, name: str, target: Path, wiki_slug: str | None = None) -> list[str]:
     if not NAME_RX.match(name):
         raise ProjectError(f"Ungültiger Projektname {name!r}. Erlaubt sind Kleinbuchstaben, Ziffern und Bindestriche, mit Buchstabe oder Ziffer am Anfang.")
-    target = Path(target)
+    target = Path(target).expanduser()
     if not target.is_dir():
         raise ProjectError(f"Zielordner {target} existiert nicht.")
     target = target.resolve()
