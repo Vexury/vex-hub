@@ -49,7 +49,7 @@ def load_paths(home: Path | None = None, env: Mapping[str, str] = os.environ) ->
     home = Path(home) if home is not None else Path.home()
     engine = Path(__file__).resolve().parents[1]
     content = env.get("HUB_CONTENT") or _read_config_content(home / ".hub" / "config.json")
-    return HubPaths(engine=engine, content=Path(content) if content else home / "hub", home=home)
+    return HubPaths(engine=engine, content=Path(content).expanduser() if content else home / "hub", home=home)
 
 
 def save_config(paths: HubPaths) -> None:

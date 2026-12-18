@@ -47,3 +47,12 @@ def test_broken_config_falls_back(tmp_path):
 def test_hub_env_fixture(hub_env):
     assert hub_env.wiki.is_dir()
     assert (hub_env.content / ".git").exists()
+
+
+def test_content_expands_tilde(tmp_path):
+    p = load_paths(home=tmp_path, env={"HUB_CONTENT": "~/inhalt"})
+    assert p.content == Path("~/inhalt").expanduser()
+    assert "~" not in p.content.as_posix()
+    save_config(HubPaths(engine=Path("."), content=tmp_path, home=tmp_path))
+    (tmp_path / ".hub" / "config.json").write_text('{"content": "~/aus-config"}', encoding="utf-8")
+    assert load_paths(home=tmp_path, env={}).content == Path("~/aus-config").expanduser()

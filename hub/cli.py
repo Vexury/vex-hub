@@ -4,8 +4,8 @@ from datetime import date, datetime
 
 from pathlib import Path
 
-from hub import adapters, cockpit, events, projects, skills, wiki
-from hub.paths import load_paths
+from hub import adapters, cockpit, events, projects, setup, skills, wiki
+from hub.paths import HubPaths, load_paths
 
 COMMANDS = {
     "init": "Inhalts-Repo einrichten und Agenten anbinden",
@@ -70,6 +70,36 @@ def _link_skills(args: argparse.Namespace) -> int:
     return 0
 
 
+def _guarded(run) -> int:
+    try:
+        for line in run():
+            print(line)
+        return 0
+    except setup.SetupError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+
+def _init(args: argparse.Namespace) -> int:
+    paths = load_paths()
+    if args.content:
+        paths = HubPaths(engine=paths.engine, content=Path(args.content).expanduser().resolve(), home=paths.home)
+    agents = [a.strip() for a in args.agents.split(",") if a.strip()] if args.agents else []
+    return _guarded(lambda: setup.init(paths, agents))
+
+
+def _doctor(args: argparse.Namespace) -> int:
+    lines, code = setup.doctor(load_paths())
+    for line in lines:
+        print(line)
+    return code
+
+
+def _update(args: argparse.Namespace) -> int:
+    paths = load_paths()
+    return _guarded(lambda: setup.update(paths))
+
+
 def _project_add(args: argparse.Namespace) -> int:
     try:
         steps = projects.add_project(load_paths(), args.name, Path(args.path), args.wiki)
@@ -105,6 +135,14 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("agent")
             p.add_argument("event", choices=["session-start", "pre-tool", "post-tool"])
             p.set_defaults(func=_hook)
+        if name == "init":
+            p.add_argument("--content", help="Ordner des Inhalts-Repos, Standard ist ~/hub")
+            p.add_argument("--agents", help="Agenten, kommagetrennt (claude,codex), Standard sind die vorhandenen")
+            p.set_defaults(func=_init)
+        if name == "doctor":
+            p.set_defaults(func=_doctor)
+        if name == "update":
+            p.set_defaults(func=_update)
         if name == "link-skills":
             p.set_defaults(func=_link_skills)
         if name == "project":

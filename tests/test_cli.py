@@ -18,11 +18,6 @@ def test_help_lists_commands(capsys):
         assert name in out
 
 
-def test_stub_command_reports_unavailable(capsys):
-    assert cli.main(["doctor"]) == 1
-    assert "Noch nicht verfügbar." in capsys.readouterr().err
-
-
 def test_hub_py_runs_as_script():
     r = subprocess.run([sys.executable, "hub.py", "--help"], cwd=ROOT, capture_output=True)
     assert r.returncode == 0
