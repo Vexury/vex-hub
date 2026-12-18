@@ -31,7 +31,7 @@ git -C "$HOME/hub" remote add origin <url-deines-privaten-repos>
 git -C "$HOME/hub" push -u origin main
 ```
 
-`main` ist der Branch, den `git init` angelegt hat. Heißt er bei dir anders (`git -C "$HOME/hub" branch --show-current` zeigt ihn, oft `master`), diesen Namen einsetzen.
+`init` legt das Inhalts-Repo mit dem Branch `main` an. Hast du es selbst angelegt und heißt der Branch anders (`git -C "$HOME/hub" branch --show-current`), diesen Namen einsetzen.
 
 Schritt 6: den Agenten in `$HOME/code/meine-app` starten. Beim Session-Start erscheinen die Zeilen `Hub-Session:`, `Hub:` (Ordner des Inhalts-Repos) und `Hub-Befehl:` (Aufruf des Motors) samt Kontext.
 
@@ -42,7 +42,7 @@ Was `init` macht:
 - trägt die Hooks (Session-Start, vor und nach Tool-Aufrufen, bei Claude Code zusätzlich nach fehlgeschlagenen Tool-Aufrufen) in die Konfiguration der Agenten ein. Fremde Einträge bleiben unangetastet, ein zweiter Lauf dupliziert nichts. Mit `--agents claude,codex` wählst du die Agenten, sonst nimmt `init` die vorhandenen (`~/.claude`, `~/.codex`).
 - verlinkt die Skills `sync-wiki` und `end-session` in die Skill-Ordner der Agenten.
 
-`hub project add` legt einen Link in `projects/`, einen Eintrag in `projects.json` und eine Wiki-Seite an. In den Projektordner schreibt der Motor nie.
+`hub project add` legt einen Link in `projects/`, einen Eintrag in `projects.json` und eine Wiki-Seite an und committet diese Dateien im Hub. Hatte eine davon schon eigene, nicht committete Änderungen, bleibt sie außen vor und `project add` sagt das. In den Projektordner schreibt der Motor nie.
 
 Für den Alltag lohnt sich ein Alias.
 

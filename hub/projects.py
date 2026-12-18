@@ -3,6 +3,7 @@ import re
 from datetime import date
 from pathlib import Path
 
+from hub import gitrun
 from hub.links import is_link, link_target, make_dir_link
 from hub.paths import HubPaths
 
@@ -111,6 +112,8 @@ def add_project(paths: HubPaths, name: str, target: Path, wiki_slug: str | None 
     target = target.resolve()
     if wiki_slug is not None and not NAME_RX.match(wiki_slug):
         raise ProjectError(f"Ungültiger Wiki-Name {wiki_slug!r}.")
+    own = ["projects.json", f"wiki/{wiki_slug or read_mapping(paths).get(name, name)}.md", "profil.md"]
+    dirty_before = _dirty(paths, own)
     steps = [_ensure_link(paths, name, target)]
     mapping = read_mapping(paths)
     if wiki_slug is not None:
@@ -123,7 +126,38 @@ def add_project(paths: HubPaths, name: str, target: Path, wiki_slug: str | None 
     steps.append(f"Eintrag {name} -> {slug} in projects.json.")
     steps.append(_ensure_page(paths, name, slug))
     steps.append(_ensure_profile_line(paths, name))
+    if dirty_before is not None:
+        steps += _commit_own(paths, name, own, dirty_before)
     return steps
+
+
+def _dirty(paths: HubPaths, files: list[str]) -> set[str] | None:
+    head = gitrun.git(["rev-parse", "--verify", "-q", "HEAD"], paths.content, timeout=30)
+    if head is None or head.returncode != 0:
+        return None
+    out = gitrun.git(["status", "--porcelain", "-z", "--", *files], paths.content, timeout=30)
+    if out is None or out.returncode != 0:
+        return None
+    return {p for _, p in gitrun.status_entries(out.stdout)}
+
+
+def _commit_own(paths: HubPaths, name: str, own: list[str], dirty_before: set[str]) -> list[str]:
+    now = _dirty(paths, own)
+    if now is None:
+        return []
+    mine = sorted(now - dirty_before)
+    kept = sorted(now & dirty_before)
+    lines = []
+    if mine:
+        added = gitrun.git(["add", "--", *mine], paths.content, timeout=30)
+        done = gitrun.git(["commit", "-q", "-m", f"Projekt {name} verknüpft", "--", *mine], paths.content, timeout=60)
+        if added is not None and added.returncode == 0 and done is not None and done.returncode == 0:
+            lines.append(f"Im Hub committet: {', '.join(mine)}")
+        else:
+            lines.append(f"Hinweis: Commit nicht möglich (Git-Identität?), nicht committet: {', '.join(mine)}")
+    if kept:
+        lines.append(f"Hinweis: {', '.join(kept)} hatte schon eigene Änderungen und bleibt nicht committet.")
+    return lines
 
 
 def list_projects(paths: HubPaths) -> list[str]:

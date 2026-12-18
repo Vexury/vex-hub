@@ -8,7 +8,7 @@ Zwei bis drei Sätze: Was ist es, für wen, wo steht es.
 - Tech-Stack, Hosting, Repos, Accounts (keine Secrets)
 - Beteiligte Personen und Rollen
 - Verträge, Fristen, Zahlen
-- Verweise auf andere Seiten als [[slug]] (Dateiname ohne .md), nie als Prosa-Dateiname
+- Verweise auf andere Seiten mit dem Dateinamen ohne .md in doppelten eckigen Klammern, nie als Prosa-Dateiname
 
 ## Entscheidungen
 - YYYY-MM-DD: Was entschieden wurde und warum.

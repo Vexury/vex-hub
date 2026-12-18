@@ -98,7 +98,8 @@ def _git_init(content: Path) -> list[str]:
         raise SetupError(f"git init fehlgeschlagen: {exc}") from exc
     if result.returncode != 0:
         raise SetupError(f"git init fehlgeschlagen: {result.stderr.strip()}")
-    return ["Git-Repo angelegt"]
+    gitrun.git(["symbolic-ref", "HEAD", "refs/heads/main"], content, timeout=30)
+    return ["Git-Repo angelegt (Branch main)"]
 
 
 def _install_agent(paths: HubPaths, name: str, prefix: str) -> list[str]:
@@ -123,9 +124,9 @@ def init(paths: HubPaths, agents: list[str] | None = None) -> list[str]:
         lines += _install_agent(paths, name, prefix)
     lines += [
         "Nächste Schritte:",
-        "- Projekt verknüpfen: hub project add <name> <pfad>",
-        "- Für den Hub ein Remote setzen: git -C <inhalts-ordner> remote add origin <url>",
-        "- Danach einmal pushen: git -C <inhalts-ordner> push -u origin <branch>",
+        f"- Projekt verknüpfen: {prefix} project add <name> <pfad>",
+        f'- Für den Hub ein Remote setzen: git -C "{paths.content.as_posix()}" remote add origin <url>',
+        f'- Danach einmal pushen: git -C "{paths.content.as_posix()}" push -u origin main',
         "- Den Agenten in einem Projektordner starten",
     ]
     return lines

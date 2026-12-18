@@ -158,3 +158,42 @@ def test_cli_errors_in_german_exit_1(hub_env, tmp_path, capsys, monkeypatch):
     assert cli.main(["project", "add", "Bad Name", str(tmp_path)]) == 1
     assert capsys.readouterr().err.strip()
     assert cli.main(["project", "add", "ok", str(tmp_path / "nope")]) == 1
+
+
+def _git(repo, *args):
+    import subprocess
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8")
+
+
+def _first_commit(paths):
+    (paths.content / "profil.md").write_text("# Profil\n\n## Projekte\n", encoding="utf-8")
+    _git(paths.content, "add", "profil.md")
+    _git(paths.content, "commit", "-q", "-m", "start")
+
+
+def test_add_project_commits_its_own_files(hub_env, tmp_path):
+    _first_commit(hub_env)
+    target = tmp_path / "app"
+    target.mkdir()
+    lines = add_project(hub_env, "app", target)
+    assert _git(hub_env.content, "log", "-1", "--format=%s").stdout.strip() == "Projekt app verknüpft"
+    assert _git(hub_env.content, "status", "--porcelain").stdout == ""
+    assert any("committet" in ln for ln in lines)
+
+
+def test_add_project_leaves_files_with_prior_changes(hub_env, tmp_path):
+    _first_commit(hub_env)
+    (hub_env.content / "profil.md").write_text("# Profil\n\nEigene Notiz\n\n## Projekte\n", encoding="utf-8")
+    target = tmp_path / "app"
+    target.mkdir()
+    lines = add_project(hub_env, "app", target)
+    status = _git(hub_env.content, "status", "--porcelain").stdout
+    assert "profil.md" in status and "projects.json" not in status and "wiki/app.md" not in status
+    assert any("profil.md" in ln and "nicht committet" in ln for ln in lines)
+
+
+def test_add_project_without_commits_does_not_commit(hub_env, tmp_path):
+    target = tmp_path / "app"
+    target.mkdir()
+    add_project(hub_env, "app", target)
+    assert _git(hub_env.content, "rev-parse", "HEAD").returncode != 0

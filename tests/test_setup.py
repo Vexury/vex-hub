@@ -36,7 +36,7 @@ def test_init_creates_content_from_template(hub_env):
     assert json.loads(paths.config_file.read_text(encoding="utf-8"))["content"] == paths.content.as_posix()
     assert claude.installed(paths)
     text = "\n".join(lines)
-    assert "hub project add" in text and "Remote" in text
+    assert "hub.py" in text and "project add" in text and "Remote" in text
     assert sum("angelegt" in ln for ln in lines) >= len(FILES)
 
 
@@ -361,3 +361,20 @@ def test_doctor_accepts_interpreter_from_path(fresh):
     claude.install(fresh, "git /e/hub.py")
     lines, code = setup.doctor(fresh)
     assert not any(ln.startswith("Fehler:") and "Python für die Hooks fehlt" in ln for ln in lines)
+
+
+def test_init_creates_main_branch(fresh, tmp_path, monkeypatch):
+    _isolated_git(monkeypatch, tmp_path, identity=True)
+    setup.init(fresh, ["claude"])
+    assert _git_out(fresh.content, "symbolic-ref", "--short", "HEAD").stdout.strip() == "main"
+
+
+def test_init_next_steps_use_full_command(fresh):
+    lines = setup.init(fresh, ["claude"])
+    step = [ln for ln in lines if "project add" in ln]
+    assert step and "hub.py" in step[0] and "push -u origin main" in "\n".join(lines)
+
+
+def test_project_template_has_no_wiki_links():
+    text = (Path(__file__).resolve().parents[1] / "template" / "wiki" / "_template.md").read_text(encoding="utf-8")
+    assert "[[" not in text
