@@ -51,7 +51,12 @@ def test_guard_shell_resolves_against_event_cwd(tmp_path, monkeypatch):
 
 
 def test_guard_path_resolved_against_event_cwd(tmp_path, monkeypatch):
-    (tmp_path / "sub").mkdir()
-    monkeypatch.chdir(tmp_path / "sub")
-    ev = Event("pre_tool", "s", str(tmp_path), tool="read", paths=["sub/../.ssh/id_x"])
-    assert check(ev) is not None
+    other = tmp_path / "other"
+    other.mkdir()
+    monkeypatch.chdir(other)
+    blocked = Event("pre_tool", "s", str(tmp_path / ".ssh"), tool="read", paths=["id_x"])
+    assert check(blocked) is not None
+    allowed = Event("pre_tool", "s", str(tmp_path / "work"), tool="read", paths=["id_x"])
+    assert check(allowed) is None
+    monkeypatch.chdir(tmp_path / ".ssh" if (tmp_path / ".ssh").exists() else tmp_path)
+    assert check(allowed) is None
