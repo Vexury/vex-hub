@@ -1,9 +1,9 @@
 import json
 from pathlib import Path
 
+from hub.adapters import _hookfile
 from hub.events import Event, Result
 from hub.paths import HubPaths
-from hub.setup import SetupError
 
 NAME = "claude"
 INCLUDE_PROFILE = False
@@ -59,53 +59,15 @@ def _settings_file(paths: HubPaths) -> Path:
     return paths.home / ".claude" / "settings.json"
 
 
-def _ours(command: object) -> bool:
-    return isinstance(command, str) and ("hub.py hook " in command or 'hub.py" hook ' in command)
-
-
-def _load(file: Path) -> dict:
-    if not file.exists():
-        return {}
-    try:
-        data = json.loads(file.read_text(encoding="utf-8-sig"))
-    except ValueError as exc:
-        raise SetupError(f"{file.as_posix()} ist kein gültiges JSON ({exc}). Bitte reparieren, ich ändere die Datei nicht.") from exc
-    if not isinstance(data, dict):
-        raise SetupError(f"{file.as_posix()} enthält kein JSON-Objekt. Bitte reparieren, ich ändere die Datei nicht.")
-    return data
-
-
 def install(paths: HubPaths, command_prefix: str) -> list[str]:
     file = _settings_file(paths)
-    data = _load(file)
-    hooks = data.setdefault("hooks", {})
-    if not isinstance(hooks, dict):
-        raise SetupError(f"{file.as_posix()}: \"hooks\" ist kein Objekt. Bitte reparieren, ich ändere die Datei nicht.")
-    for event, groups in list(hooks.items()):
-        if not isinstance(groups, list):
-            continue
-        kept = []
-        for group in groups:
-            if isinstance(group, dict) and isinstance(group.get("hooks"), list):
-                inner = [h for h in group["hooks"] if not (isinstance(h, dict) and _ours(h.get("command")))]
-                if not inner:
-                    continue
-                group = {**group, "hooks": inner}
-            kept.append(group)
-        hooks[event] = kept
+    groups: dict[str, list[dict]] = {}
     for event, matcher, name in HOOKS:
         group: dict = {} if matcher is None else {"matcher": matcher}
         group["hooks"] = [{"type": "command", "command": f"{command_prefix} hook claude {name}"}]
-        hooks.setdefault(event, [])
-        if not isinstance(hooks[event], list):
-            hooks[event] = []
-        hooks[event].append(group)
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        groups[event] = [group]
     lines = []
-    old = file.read_text(encoding="utf-8-sig") if file.exists() else None
-    if old != text:
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(text, encoding="utf-8")
+    if _hookfile.merge_hooks(file, groups):
         lines.append(f"Claude Code: Hooks in {file.as_posix()} eingetragen")
     md = file.parent / "CLAUDE.md"
     block = f"{BEGIN}\n@{paths.content.as_posix()}/profil.md\n{END}"
@@ -125,14 +87,4 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
 
 
 def installed(paths: HubPaths) -> bool:
-    try:
-        data = _load(_settings_file(paths))
-    except SetupError:
-        return False
-    commands = [
-        h.get("command", "")
-        for groups in (data.get("hooks") or {}).values() if isinstance(groups, list)
-        for g in groups if isinstance(g, dict)
-        for h in g.get("hooks", []) if isinstance(h, dict)
-    ]
-    return all(any(isinstance(c, str) and f"hook claude {name}" in c and _ours(c) for c in commands) for _, _, name in HOOKS)
+    return _hookfile.has_commands(_settings_file(paths), [f"hook claude {name}" for _, _, name in HOOKS])

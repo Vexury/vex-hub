@@ -25,6 +25,7 @@ Quellen: https://developers.openai.com/codex/hooks (leitet auf https://learn.cha
 - Feature-Flag: nicht nötig, Hooks sind standardmäßig an. Abschalten mit `[features] hooks = false`. `codex_hooks` ist ein veralteter Alias.
 - Struktur wie bei Claude: Ereignis, Matcher-Gruppe, `hooks` mit `{"type": "command", "command": "..."}`. Optional `commandWindows` als Windows-Überschreibung.
 - Stdin (JSON): `session_id`, `transcript_path`, `cwd`, `hook_event_name`, `model`. SessionStart: `source`. PreToolUse und PostToolUse: `turn_id`, `tool_name`, `tool_use_id`, `tool_input`, PostToolUse zusätzlich `tool_response`.
+- apply_patch: Der Patch-Text steht in `tool_input.command` (Doku https://learn.chatgpt.com/docs/hooks: "Bash and apply_patch use `tool_input.command`"). `schema.rs` typisiert `tool_input` nur als freies JSON, der Quellcode belegt den Feldnamen nicht. Der Motor liest zusätzlich `tool_input.input` als Rückfall. Relative Pfade im Patch löst der Motor gegen `cwd` aus dem Payload auf.
 - Matcher: SessionStart `startup|resume|clear|compact|fork`. Werkzeuge `Bash` und `apply_patch`; `Edit` und `Write` gelten als Aliase für `apply_patch`; MCP als `mcp__<server>__<tool>`.
 - Blockieren: PreToolUse mit Exit 2 und Begründung auf stderr, oder `hookSpecificOutput.permissionDecision = "deny"`.
 - Kontext: SessionStart-Klartext auf stdout oder `hookSpecificOutput.additionalContext` wird als Entwickler-Kontext angehängt. Standardgrenze etwa 2.500 Token (`additionalContextLimit`).

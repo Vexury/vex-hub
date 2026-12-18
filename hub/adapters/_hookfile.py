@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+
+from hub.setup import SetupError
+
+
+def ours(command: object) -> bool:
+    return isinstance(command, str) and ("hub.py hook " in command or 'hub.py" hook ' in command)
+
+
+def load(file: Path) -> dict:
+    if not file.exists():
+        return {}
+    try:
+        data = json.loads(file.read_text(encoding="utf-8-sig"))
+    except ValueError as exc:
+        raise SetupError(f"{file.as_posix()} ist kein gültiges JSON ({exc}). Bitte reparieren, ich ändere die Datei nicht.") from exc
+    if not isinstance(data, dict):
+        raise SetupError(f"{file.as_posix()} enthält kein JSON-Objekt. Bitte reparieren, ich ändere die Datei nicht.")
+    return data
+
+
+def merge_hooks(file: Path, groups: dict[str, list[dict]]) -> bool:
+    data = load(file)
+    hooks = data.setdefault("hooks", {})
+    if not isinstance(hooks, dict):
+        raise SetupError(f"{file.as_posix()}: \"hooks\" ist kein Objekt. Bitte reparieren, ich ändere die Datei nicht.")
+    for event, existing in list(hooks.items()):
+        if not isinstance(existing, list):
+            continue
+        kept = []
+        for group in existing:
+            if isinstance(group, dict) and isinstance(group.get("hooks"), list):
+                inner = [h for h in group["hooks"] if not (isinstance(h, dict) and ours(h.get("command")))]
+                if len(inner) != len(group["hooks"]):
+                    if not inner:
+                        continue
+                    group = {**group, "hooks": inner}
+            kept.append(group)
+        hooks[event] = kept
+    for event, new_groups in groups.items():
+        if not isinstance(hooks.get(event), list):
+            hooks[event] = []
+        hooks[event].extend(new_groups)
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    old = file.read_text(encoding="utf-8-sig") if file.exists() else None
+    if old == text:
+        return False
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+    return True
+
+
+def has_commands(file: Path, needles: list[str]) -> bool:
+    try:
+        hooks = load(file).get("hooks")
+        if not isinstance(hooks, dict):
+            return False
+        commands = []
+        for groups in hooks.values():
+            if not isinstance(groups, list):
+                continue
+            for group in groups:
+                inner = group.get("hooks") if isinstance(group, dict) else None
+                if not isinstance(inner, list):
+                    continue
+                commands.extend(h["command"] for h in inner if isinstance(h, dict) and isinstance(h.get("command"), str))
+        return all(any(n in c and ours(c) for c in commands) for n in needles)
+    except (SetupError, OSError):
+        return False
