@@ -9,6 +9,16 @@ import pytest
 from hub import setup
 from hub.adapters import claude
 
+
+def _git_bash():
+    bash = shutil.which("bash")
+    if not bash:
+        return None
+    low = bash.replace("\\", "/").lower()
+    if sys.platform == "win32" and ("/system32/" in low or "/windowsapps/" in low):
+        return None
+    return bash
+
 PREFIX = '"/py/python" "/e/hub.py"'
 
 
@@ -90,8 +100,8 @@ def test_hook_command_quotes_paths_with_spaces(tmp_path):
     cmd = _prefix_for(_engine_copy(tmp_path)) + " --help"
     assert '"' in cmd
     assert _run(cmd, shell=True).returncode == 0
-    if shutil.which("bash"):
-        assert _run(["bash", "-c", cmd]).returncode == 0
+    if _git_bash():
+        assert _run([_git_bash(), "-c", cmd]).returncode == 0
 
 
 def test_hook_command_without_spaces_runs_in_powershell(tmp_path):
@@ -103,8 +113,8 @@ def test_hook_command_without_spaces_runs_in_powershell(tmp_path):
     cmd = _prefix_for(engine) + " --help"
     if " " not in Path(sys.executable).as_posix():
         assert _run(cmd, shell=True).returncode == 0
-        if shutil.which("bash"):
-            assert _run(["bash", "-c", cmd]).returncode == 0
+        if _git_bash():
+            assert _run([_git_bash(), "-c", cmd]).returncode == 0
         if sys.platform == "win32" and shutil.which("powershell"):
             assert _run(["powershell", "-NoProfile", "-Command", cmd]).returncode == 0
 

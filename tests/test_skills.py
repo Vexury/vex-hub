@@ -53,7 +53,7 @@ def test_link_all_replaces_identical_copy_and_retargets_link(hub_env, tmp_path):
     assert links.is_link(dst / "a")
     assert not (hub_env.state / "skills-backup").exists()
     other = make_skill(tmp_path / "other", "a", "x")
-    os.rmdir(dst / "a")
+    skills._remove_link(dst / "a")
     links.make_dir_link(dst / "a", other)
     skills.link_all(hub_env, dst)
     assert (dst / "a" / "SKILL.md").read_text(encoding="utf-8") == "gleich"
