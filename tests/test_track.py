@@ -76,3 +76,16 @@ def test_relative_paths_resolve_against_event_cwd(hub_env, tmp_path, monkeypatch
     monkeypatch.chdir(other)
     post(c, ev("edit", cwd=c / "wiki", paths=["a.md"]))
     assert session_files(c, "s1") == ["wiki/a.md"]
+
+
+def test_git_timeout_leaves_tracking_silent(hub_env, monkeypatch):
+    c = repo(hub_env)
+
+    def hang(*a, **k):
+        raise subprocess.TimeoutExpired("git", 10)
+
+    monkeypatch.setattr("hub.track.subprocess.run", hang)
+    pre(c, ev("shell"))
+    (c / "wiki" / "a.md").write_text("neu\n", encoding="utf-8")
+    post(c, ev("shell"))
+    assert session_files(c, "s1") == []

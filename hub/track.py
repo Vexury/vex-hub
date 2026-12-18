@@ -19,9 +19,12 @@ def _safe(s) -> str:
     return "".join(c for c in str(s) if c.isalnum() or c in "-_") or "unbekannt"
 
 
-def _snapshot(content: Path) -> dict:
-    out = subprocess.run(["git", "-C", str(content), "status", "--porcelain", "-z", "--untracked-files=all"],
-                         capture_output=True, text=True).stdout
+def _snapshot(content: Path) -> dict | None:
+    try:
+        out = subprocess.run(["git", "-C", str(content), "status", "--porcelain", "-z", "--untracked-files=all"],
+                             capture_output=True, text=True, timeout=10).stdout
+    except (subprocess.SubprocessError, OSError):
+        return None
     snap = {}
     for entry in out.split("\0"):
         if len(entry) < 4:
@@ -73,7 +76,9 @@ def pre(content: Path, event: Event) -> None:
         return
     _prune(content)
     f = _dir(content) / f"{_safe(event.session_id)}.{_safe(event.tool_use_id)}.pre"
-    f.write_text(json.dumps(_snapshot(content)), encoding="utf-8")
+    snap = _snapshot(content)
+    if snap is not None:
+        f.write_text(json.dumps(snap), encoding="utf-8")
 
 
 def post(content: Path, event: Event) -> None:
@@ -88,6 +93,8 @@ def post(content: Path, event: Event) -> None:
         before = json.loads(f.read_text(encoding="utf-8"))
         f.unlink(missing_ok=True)
         after = _snapshot(content)
+        if after is None:
+            return
         _record(content, event.session_id, [p for p, v in after.items() if before.get(p) != v])
 
 
