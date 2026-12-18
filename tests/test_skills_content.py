@@ -46,3 +46,10 @@ def test_skills_are_agent_neutral_and_robust():
     assert "git pull --rebase --autostash" in end and "git rebase --abort" in end
     assert "Nur Marker und `monatlich zum N.` zählen im Cockpit" in sync
     assert "ungewöhnlich frische" not in sync
+
+
+@pytest.mark.parametrize("name", ["sync-wiki", "end-session"])
+def test_skills_use_hub_lines(name):
+    text = _text(name)
+    assert "`Hub: <pfad>`" in text and "`Hub-Befehl:`" in text
+    assert "<Hub-Befehl> cockpit --full" in text

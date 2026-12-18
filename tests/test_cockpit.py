@@ -62,7 +62,7 @@ def test_uncommitted_lists_new_and_modified_files_but_not_ignored(tmp_path, monk
     wiki.mkdir()
     page(wiki, "a", "# A\nStand: 2026-09-04\n## Offen\n- [ ] nichts\n")
     lines = cockpit.brief(load(wiki), TODAY, repo).splitlines()
-    assert lines[0].startswith("Nicht committet im Hub (1; end-session committet nur Dateien der eigenen Session")
+    assert lines[0] == "Nicht committet im Hub (1, mit end-session oder git committen; end-session nimmt nur Dateien der eigenen Session):"
     assert lines[1] == "- neu.jpg"
 
 
@@ -130,3 +130,15 @@ def test_uncommitted_lists_umlaut_names_unquoted(tmp_path):
     (repo / "Ápfel.md").write_text("a", encoding="utf-8")
     (repo / "küche.md").write_text("b", encoding="utf-8")
     assert sorted(cockpit.uncommitted(repo)) == sorted(["Ápfel.md", "küche.md"])
+
+
+def test_brief_summarises_maintenance(tmp_path, monkeypatch):
+    no_uncommitted(monkeypatch)
+    page(tmp_path, "a", "# A\nStand: 2026-09-04\n## Fakten\n- siehe [[nope]] und [[weg]]\n- " + "x" * 31_000 + "\n")
+    out = cockpit.brief(load(tmp_path), TODAY, tmp_path)
+    assert out.splitlines()[-1] == "Wartung: 2 tote Links, 1 überlange Zeile, 1 Seite über 30 KB (hub cockpit --full)"
+
+
+def test_full_reports_bad_markers(tmp_path):
+    page(tmp_path, "a", "# A\nStand: 2026-09-01\n## Offen\n- [ ] Miete monatlich zum 10. erledigt:2026-13\n")
+    assert "- Ungültiger Marker in a: erledigt:2026-13" in cockpit.full(load(tmp_path), TODAY, tmp_path)

@@ -41,22 +41,34 @@ def wiki_page_for(project: str, mapping_file: Path, wiki_dir: Path) -> Path | No
     return page if page.is_file() else None
 
 
-def page_text(page: Path, max_bytes: int = MAX_BYTES) -> str:
-    text = page.read_text(encoding="utf-8-sig").rstrip()
-    size = len(text.encode("utf-8"))
-    if size <= max_bytes:
-        return text
+def _summary_and_open(text: str) -> list[str]:
     keep, out = True, []
     for line in text.splitlines():
         if line.startswith("## "):
             keep = line[3:].strip() in KEEP_SECTIONS
         if keep:
             out.append(line)
+    return out
+
+
+def page_text(page: Path, max_bytes: int = MAX_BYTES, short: bool = False) -> str:
+    text = page.read_text(encoding="utf-8-sig").rstrip()
+    if short:
+        return "\n".join(_summary_and_open(text)).rstrip()
+    size = len(text.encode("utf-8"))
+    if size <= max_bytes:
+        return text
+    out = _summary_and_open(text)
     out.append(f"\n(Seite hat {size // 1000} KB und ist hier auf Kurzfassung und Offen gekürzt. Rest bei Bedarf aus wiki/{page.name} lesen.)")
     return "\n".join(out)
 
 
-def project_context(paths: HubPaths, cwd: str) -> str:
+def project_page(paths: HubPaths, cwd: str) -> Path | None:
+    project = project_for(cwd, paths.projects)
+    return wiki_page_for(project, paths.mapping, paths.wiki) if project else None
+
+
+def project_context(paths: HubPaths, cwd: str, short: bool = False) -> str:
     project = project_for(cwd, paths.projects)
     if not project:
         return ""
@@ -64,4 +76,4 @@ def project_context(paths: HubPaths, cwd: str) -> str:
     if not page:
         return f"Projekt {project} erkannt, aber keine Wiki-Seite dafür (projects.json prüfen)."
     header = f"Wiki-Seite zum Projekt {project} (wiki/{page.name}, beim Session-Start geladen). Änderungen über den Skill sync-wiki."
-    return f"{header}\n\n{page_text(page)}"
+    return f"{header}\n\n{page_text(page, short=short)}"

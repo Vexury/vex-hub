@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from hub import gitrun
-from hub.wiki import (SOON_DAYS, STALE_DAYS, MAX_LINE, MAX_PAGE_BYTES, Deadline, Dependency,
+from hub.wiki import (SOON_DAYS, STALE_DAYS, MAX_ENTRIES, MAX_LINE, MAX_PAGE_BYTES, Deadline, Dependency,
                       blocked_keys, deadlines, dependencies, maintenance, open_items)
 
 
@@ -54,10 +54,29 @@ def released_lines(deps):
             for d in deps if d.state == "erledigt"]
 
 
-def brief(pages, today, repo: Path, days=30, limit=5) -> str:
+def _count(n, one, many):
+    return f"{n} {one if n == 1 else many}"
+
+
+def maintenance_summary(m) -> str:
+    items = [
+        (len(m.stale), "Seite mit altem Stand", "Seiten mit altem Stand"),
+        (len(m.missing_links), "toter Link", "tote Links"),
+        (len(m.duplicate_ids), "doppelte id", "doppelte ids"),
+        (len(m.bad_markers), "ungültiger Marker", "ungültige Marker"),
+        (len(m.unmarked), "Datum ohne Marker", "Daten ohne Marker"),
+        (len(m.long_lines), "überlange Zeile", "überlange Zeilen"),
+        (len(m.big_sections), f"Abschnitt über {MAX_ENTRIES} Einträge", f"Abschnitte über {MAX_ENTRIES} Einträge"),
+        (len(m.large), f"Seite über {MAX_PAGE_BYTES // 1000} KB", f"Seiten über {MAX_PAGE_BYTES // 1000} KB"),
+    ]
+    found = [_count(n, one, many) for n, one, many in items if n]
+    return f"Wartung: {', '.join(found)} (hub cockpit --full)" if found else ""
+
+
+def brief(pages, today, repo: Path, days=30, limit=5, wiki: Path | None = None) -> str:
     lines = []
     if files := uncommitted(repo):
-        lines.append(f"Nicht committet im Hub ({len(files)}; end-session committet nur Dateien der eigenen Session):")
+        lines.append(f"Nicht committet im Hub ({len(files)}, mit end-session oder git committen; end-session nimmt nur Dateien der eigenen Session):")
         lines += [f"- {f}" for f in files[:limit]]
         if len(files) > limit:
             lines.append(f"- ... {len(files) - limit} weitere")
@@ -86,6 +105,10 @@ def brief(pages, today, repo: Path, days=30, limit=5) -> str:
         lines += waiting[:limit]
         if len(waiting) > limit:
             lines.append(f"- ... {len(waiting) - limit} weitere")
+    if summary := maintenance_summary(maintenance(pages, today, wiki if wiki is not None else repo / "wiki")):
+        if lines:
+            lines.append("")
+        lines.append(summary)
     return "\n".join(lines)
 
 
@@ -111,6 +134,7 @@ def full(pages, today, wiki: Path) -> str:
     out += [f"- Stand älter als {STALE_DAYS} Tage: {n} ({d.isoformat()})" for n, d in m.stale]
     out += [f"- Toter Link in {n}: [[{t}]]" for n, t in m.missing_links]
     out += [f"- id:{slug} doppelt: [{a.page}] Zeile {a.line} und [{b.page}] Zeile {b.line}" for slug, a, b in m.duplicate_ids]
+    out += [f"- Ungültiger Marker in {n}: {marker}" for n, marker in m.bad_markers]
     out += [f"- Datum ohne frist:/termin:-Marker in {d.page}: {_short(d.text, 90)} ({d.date.isoformat()})" for d in m.unmarked]
     out += [f"- Logbuch-Verdacht, Zeile über {max_line} Zeichen: {n}:{i} ({k} Zeichen), auf den aktuellen Stand verdichten" for n, i, k in m.long_lines]
     out += [f"- Logbuch-Verdacht, Abschnitt mit {k} Einträgen: {n} / {s}, Überholtes streichen oder aufteilen" for n, s, k in m.big_sections]

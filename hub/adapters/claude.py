@@ -6,6 +6,7 @@ from hub.events import Event, Result
 from hub.paths import HubPaths
 
 NAME = "claude"
+CONTEXT_BUDGET = 9500
 INCLUDE_PROFILE = False
 BEGIN = "<!-- hub:begin -->"
 END = "<!-- hub:end -->"

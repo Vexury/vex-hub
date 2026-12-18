@@ -74,6 +74,7 @@ class Maintenance:
     long_lines: list = field(default_factory=list)
     big_sections: list = field(default_factory=list)
     duplicate_ids: list = field(default_factory=list)
+    bad_markers: list = field(default_factory=list)
 
 
 def _preceding_word(text, pos):
@@ -122,7 +123,19 @@ def next_monthly(day, today):
 
 def done_month(text):
     m = DONE_MONTH_RX.search(text)
-    return (int(m.group(1)), int(m.group(2))) if m else None
+    if not m or not 1 <= int(m.group(2)) <= 12:
+        return None
+    return int(m.group(1)), int(m.group(2))
+
+
+def bad_markers(line):
+    out = [m.group(0) for m in DONE_MONTH_RX.finditer(line) if not 1 <= int(m.group(2)) <= 12]
+    for m in MARK_RX.finditer(line):
+        try:
+            date.fromisoformat(m.group(2))
+        except ValueError:
+            out.append(m.group(0))
+    return out
 
 
 def next_monthly_open(day, today, text):
@@ -251,6 +264,7 @@ def maintenance(pages, today, wiki: Path) -> Maintenance:
             for target in LINK_RX.findall(ln):
                 if target.strip() not in names:
                     m.missing_links.append((pg.name, target.strip()))
+            m.bad_markers += [(pg.name, marker) for marker in bad_markers(ln)]
         if (size := len("\n".join(pg.lines).encode("utf-8"))) > MAX_PAGE_BYTES:
             m.large.append((pg.name, size))
         m.long_lines += [(pg.name, i, len(ln)) for i, ln in enumerate(pg.lines, 1) if len(ln) > MAX_LINE]

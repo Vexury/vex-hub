@@ -111,3 +111,18 @@ def test_duplicate_ids_in_maintenance(tmp_path):
 
 def test_limits_are_module_constants():
     assert (wiki.STALE_DAYS, wiki.MAX_PAGE_BYTES, wiki.MAX_LINE, wiki.MAX_ENTRIES, wiki.SOON_DAYS) == (60, 30_000, 1200, 30, 7)
+
+
+def test_invalid_done_month_is_not_done_and_reported(tmp_path):
+    from datetime import date
+
+    from hub import wiki
+
+    assert wiki.done_month("erledigt:2026-13") is None
+    assert wiki.done_month("erledigt:2026-00") is None
+    assert wiki.next_monthly_open(10, date(2026, 12, 1), "x erledigt:2026-13") == date(2026, 12, 10)
+    (tmp_path / "a.md").write_text("# a\nStand: 2026-12-01\n## Offen\n- [ ] Miete monatlich zum 10. erledigt:2026-13\n- [ ] B frist:2026-02-30\n", encoding="utf-8")
+    pages = wiki.load(tmp_path)
+    assert wiki.deadlines(pages, date(2026, 12, 1))
+    m = wiki.maintenance(pages, date(2026, 12, 1), tmp_path)
+    assert m.bad_markers == [("a", "erledigt:2026-13"), ("a", "frist:2026-02-30")]

@@ -191,6 +191,7 @@ def test_agents_md_is_short_and_has_fallback():
     text = (TEMPLATE / "AGENTS.md").read_text(encoding="utf-8")
     assert len(text.splitlines()) < 60
     assert 'Hub-Session:' in text and "hub.py context --cwd" in text and "$HOME/hub-motor" in text
+    assert "`Hub:`" in text and "`Hub-Befehl:`" in text
     assert "sync-wiki" in text and "end-session" in text
     assert (TEMPLATE / "CLAUDE.md").read_text(encoding="utf-8").strip() == "@AGENTS.md"
 

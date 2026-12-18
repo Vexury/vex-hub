@@ -5,7 +5,7 @@ description: Überträgt dauerhafte Erkenntnisse der aktuellen Session in die pa
 
 # sync-wiki
 
-Ziel: Das Wiki bleibt die Wahrheit über die Projekte, ohne dass es von Hand gepflegt werden muss. Alle Pfade gelten relativ zum Inhalts-Repo (dem Hub).
+Ziel: Das Wiki bleibt die Wahrheit über die Projekte, ohne dass es von Hand gepflegt werden muss. Alle Pfade gelten relativ zum Inhalts-Repo (dem Hub). Der Session-Start nennt in der Zeile `Hub: <pfad>` den Ordner des Hubs; Git-Befehle dort mit `git -C <pfad>` ausführen. Die Zeile `Hub-Befehl:` enthält den Aufruf des Motors, unten als `<Hub-Befehl>` geschrieben (wo der Alias `hub` existiert, reicht `hub`; in PowerShell ein `&` davorsetzen, wenn er mit einem Anführungszeichen beginnt).
 
 ## Vorgehen
 1. Projekt aus dem Gespräch bestimmen. Bei Unklarheit fragen, nicht raten. Gibt es keine Seite, `wiki/_template.md` als Vorlage nehmen und einen kurzen Slug wählen.
@@ -14,7 +14,7 @@ Ziel: Das Wiki bleibt die Wahrheit über die Projekte, ohne dass es von Hand gep
 4. Vorschlag zeigen: Diff alt/neu je Abschnitt, dazu je Seite die Bilanz `offen: vorher -> nachher, +neu / -erledigt`. Erst nach dem Okay des Nutzers schreiben.
 5. Vor dem Schreiben prüfen, ob eine andere Session dieselbe Seite bearbeitet: Zeigt `git status --short` die Seite als geändert, steht sie aber nicht in der Liste dieser Session (`.git/session-files/<id>.txt`, ID aus der Zeile `Hub-Session:`), stammt die Änderung von jemand anderem. Dann den Nutzer fragen, statt darüber hinwegzuschreiben. Die Prüfung direkt vor dem Schreiben wiederholen.
 6. Schreiben nach "Schreibregeln", "Marker" und "Links".
-7. Mit `hub cockpit --full` prüfen, dass keine Grenze gerissen wird und keine toten Links oder Marker-Fehler gemeldet werden.
+7. Mit `<Hub-Befehl> cockpit --full` prüfen, dass keine Grenze gerissen wird und keine toten Links oder Marker-Fehler gemeldet werden.
 8. Kam eine Korrektur an der Arbeitsweise, die überall gelten soll, separat fragen, ob sie in die Regeldatei des Hubs (`AGENTS.md`) gehört. Nie ungefragt dort schreiben.
 
 Commit und Push macht `end-session`, nicht dieser Skill.

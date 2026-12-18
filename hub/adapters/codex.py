@@ -7,6 +7,7 @@ from hub.events import Event, Result
 from hub.paths import HubPaths
 
 NAME = "codex"
+CONTEXT_BUDGET = 8000
 INCLUDE_PROFILE = True
 TOOLS = "Bash|apply_patch"
 HOOKS = (
