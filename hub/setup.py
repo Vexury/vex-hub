@@ -165,7 +165,7 @@ def _hook_checks(paths: HubPaths, name: str) -> list[str]:
                 continue
             seen.add(prefix)
             python = _hookfile.interpreter(command)
-            if not Path(python).exists():
+            if not (Path(python).exists() or shutil.which(python)):
                 lines.append(f"Fehler: {name}: Python für die Hooks fehlt ({python}). hub init erneut ausführen.")
             elif prefix != current:
                 lines.append(f"Hinweis: {name}: Hooks rufen {prefix} auf, aktuell wäre es {current}. hub init erneut ausführen.")

@@ -69,9 +69,6 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
         group: dict = {} if matcher is None else {"matcher": matcher}
         group["hooks"] = [{"type": "command", "command": f"{command_prefix} hook claude {name}"}]
         groups[event] = [group]
-    lines = []
-    if _hookfile.merge_hooks(file, groups):
-        lines.append(f"Claude Code: Hooks in {file.as_posix()} eingetragen")
     md = file.parent / "CLAUDE.md"
     target = paths.content.as_posix().replace(" ", "\\ ")
     block = f"{BEGIN}\n@{target}/profil.md\n{END}"
@@ -80,6 +77,9 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
     end = current.find(END, start) if start >= 0 else -1
     if start >= 0 and end < 0:
         raise SetupError(f"{md.as_posix()} enthält {BEGIN} ohne {END}. Bitte die Zeile löschen oder {END} ergänzen, ich ändere die Datei nicht.")
+    lines = []
+    if _hookfile.merge_hooks(file, groups):
+        lines.append(f"Claude Code: Hooks in {file.as_posix()} eingetragen")
     if start >= 0 and end >= 0:
         new = current[:start] + block + current[end + len(END):]
     elif current:

@@ -130,3 +130,4 @@ def test_claude_md_begin_without_end_keeps_user_content(hub_env):
         with pytest.raises(setup.SetupError, match="hub:end"):
             claude.install(hub_env, PREFIX)
         assert md.read_text(encoding="utf-8") == original
+        assert not settings(hub_env).exists()

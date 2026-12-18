@@ -346,3 +346,18 @@ def test_cli_hidden_reinstall_flag(fresh, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         cli.main(["update", "--help"])
     assert "nur-einrichten" not in capsys.readouterr().out
+
+
+def test_reinstall_fresh_runs_real_child_in_tmp_home(fresh):
+    setup.init(fresh, ["claude"])
+    settings = fresh.home / ".claude" / "settings.json"
+    _remove_hook(fresh, settings, "PreToolUse")
+    setup._reinstall_fresh(fresh)
+    assert "PreToolUse" in json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+
+
+def test_doctor_accepts_interpreter_from_path(fresh):
+    setup.init(fresh, ["claude"])
+    claude.install(fresh, "git /e/hub.py")
+    lines, code = setup.doctor(fresh)
+    assert not any(ln.startswith("Fehler:") and "Python für die Hooks fehlt" in ln for ln in lines)

@@ -56,6 +56,6 @@ def status_entries(out: str) -> list[tuple[str, str]]:
         if len(entry) < 4:
             continue
         entries.append((entry[:2], entry[3:]))
-        if entry[0] in "RC":
+        if "R" in entry[:2] or "C" in entry[:2]:
             i += 1
     return entries

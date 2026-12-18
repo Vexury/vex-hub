@@ -49,3 +49,7 @@ def test_output_is_utf8(tmp_path):
 def test_status_entries_skip_rename_origin():
     out = "R  neu.md\0alt.md\0 M wiki/küche.md\0?? wiki/Ápfel.md\0"
     assert gitrun.status_entries(out) == [("R ", "neu.md"), (" M", "wiki/küche.md"), ("??", "wiki/Ápfel.md")]
+
+
+def test_status_entries_skip_origin_for_worktree_rename():
+    assert gitrun.status_entries(" R neu.md\0alt.md\0?? x.md\0") == [(" R", "neu.md"), ("??", "x.md")]
