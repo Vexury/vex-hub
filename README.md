@@ -27,14 +27,19 @@ python "$HOME/hub-motor/hub.py" init
 python "$HOME/hub-motor/hub.py" project add meine-app "$HOME/code/meine-app"
 # 4. Remote fürs Inhalts-Repo setzen
 git -C "$HOME/hub" remote add origin <url-deines-privaten-repos>
+# 5. Ersten Stand hochladen
+git -C "$HOME/hub" push -u origin main
 ```
 
-Schritt 5: den Agenten in `$HOME/code/meine-app` starten. Beim Session-Start erscheint die Zeile `Hub-Session:` samt Kontext.
+`main` ist der Branch, den `git init` angelegt hat. Heißt er bei dir anders (`git -C "$HOME/hub" branch --show-current` zeigt ihn, oft `master`), diesen Namen einsetzen.
+
+Schritt 6: den Agenten in `$HOME/code/meine-app` starten. Beim Session-Start erscheinen die Zeilen `Hub-Session:`, `Hub:` (Ordner des Inhalts-Repos) und `Hub-Befehl:` (Aufruf des Motors) samt Kontext.
 
 Was `init` macht:
 
 - legt das Inhalts-Repo an (Standard `~/hub`, anderer Ort mit `--content <ordner>`), kopiert die Vorlage hinein und setzt ein Git-Repo auf. Vorhandene Dateien werden nie überschrieben.
-- trägt drei Hooks (Session-Start, vor und nach Tool-Aufrufen) in die Konfiguration der Agenten ein. Fremde Einträge bleiben unangetastet, ein zweiter Lauf dupliziert nichts. Mit `--agents claude,codex` wählst du die Agenten, sonst nimmt `init` die vorhandenen (`~/.claude`, `~/.codex`).
+- macht in einem frisch angelegten Repo den ersten Commit `Hub angelegt` mit genau den kopierten Vorlagendateien. Fehlt die Git-Identität (`user.name`, `user.email`), bricht `init` nicht ab, sondern zeigt die Befehle zum Nachholen.
+- trägt die Hooks (Session-Start, vor und nach Tool-Aufrufen, bei Claude Code zusätzlich nach fehlgeschlagenen Tool-Aufrufen) in die Konfiguration der Agenten ein. Fremde Einträge bleiben unangetastet, ein zweiter Lauf dupliziert nichts. Mit `--agents claude,codex` wählst du die Agenten, sonst nimmt `init` die vorhandenen (`~/.claude`, `~/.codex`).
 - verlinkt die Skills `sync-wiki` und `end-session` in die Skill-Ordner der Agenten.
 
 `hub project add` legt einen Link in `projects/`, einen Eintrag in `projects.json` und eine Wiki-Seite an. In den Projektordner schreibt der Motor nie.
@@ -53,7 +58,7 @@ Bash oder Zsh:
 alias hub='python3 ~/hub-motor/hub.py'
 ```
 
-`hub doctor` prüft die Einrichtung (Python, Git, Inhalts-Repo, Hooks, kaputte Links).
+`hub doctor` prüft die Einrichtung (Python, Git, Inhalts-Repo, Hooks samt dem Python, das sie aufrufen, kaputte Links). Fehlt der Hook vor Tool-Aufrufen, meldet es `Hinweis: Sperre ist ausgeschaltet`.
 
 ## Ordneraufbau
 
@@ -109,20 +114,22 @@ Wiki-Seiten folgen der Vorlage: Kurzfassung, Fakten, Entscheidungen mit Datum un
 
 ## Eine Session
 
-1. Agent im Projektordner starten. Der Hook pullt das Inhalts-Repo (nur wenn es einen Remote hat), zeigt das Cockpit und die Wiki-Seite des Projekts.
+1. Agent im Projektordner starten. Der Hook pullt das Inhalts-Repo (nur wenn es einen Remote hat), zeigt die Wiki-Seite des Projekts und das Cockpit. Der Kontext bleibt unter der Grenze des Agenten (Claude Code 9.500, Codex 8.000 Zeichen): Wird es mehr, schrumpft die Projektseite auf Kurzfassung und Offen, danach das Cockpit, zuletzt das Profil, und eine Zeile `(gekürzt, ...)` nennt den Pfad der ganzen Seite.
 2. Arbeiten. Ein Guard sperrt `.env`, private Schlüssel und Credential-Dateien. Ein weiterer Hook merkt sich, welche Dateien im Hub geändert wurden.
 3. `sync-wiki`: Der Agent schlägt vor, was dauerhaft ins Wiki gehört, und trägt es nach deinem Okay ein.
 4. `end-session`: committet nur die Dateien dieser Session, pusht, meldet lose Enden. Es gibt keinen Auto-Push.
 
 ## Updates
 
-`hub update` holt den Motor per `git pull --ff-only` und richtet die Agenten neu ein. Der Motor aktualisiert sich nie von selbst, auch nicht beim Session-Start: Er läuft als Hook mit Zugriff auf deine Dateien, und neuer Code soll erst nach deiner Prüfung dazukommen. Der Session-Start fragt höchstens einmal am Tag per `git fetch` nach und meldet, dass ein Update bereitliegt. Das Inhalts-Repo wird dagegen bei jedem Start gepullt.
+`hub update` holt den Motor per `git pull --ff-only` und richtet die Agenten danach in einem neuen Prozess neu ein, also schon mit dem neuen Code. Dabei kommen auch Hooks zurück, die in der Konfiguration fehlen. Der Motor aktualisiert sich nie von selbst, auch nicht beim Session-Start: Er läuft als Hook mit Zugriff auf deine Dateien, und neuer Code soll erst nach deiner Prüfung dazukommen. Der Session-Start fragt höchstens einmal am Tag per `git fetch` nach und meldet, dass ein Update bereitliegt. Das Inhalts-Repo wird dagegen bei jedem Start gepullt.
+
+Die Hooks rufen Python mit festem Pfad auf. Nach einem Python-Upgrade in einen neuen Ordner zeigen sie ins Leere oder auf das alte Python: `hub init` erneut ausführen. `hub doctor` meldet beides.
 
 ## Agenten
 
-Claude Code ist der Referenzpfad. Codex CLI besteht denselben Einrichtungstest, hat aber eine Lücke: Es gibt dort kein eigenes Lese-Werkzeug, Dateien werden über die Shell gelesen. Die Sperre prüft deshalb bei Shell-Befehlen jedes Wort, das wie eine geschützte Datei aussieht und tatsächlich existiert. Das ist Token-Prüfung und umgehbar (zum Beispiel über Skripte oder Variablen). Der Guard ist eine Sicherung gegen Versehen, kein Schutz gegen böse Absicht.
+Claude Code ist der Referenzpfad. Codex CLI besteht denselben Einrichtungstest, hat aber eine Lücke: Es gibt dort kein eigenes Lese-Werkzeug, Dateien werden über die Shell gelesen. Die Sperre prüft deshalb bei Shell-Befehlen jedes Wort, das wie eine geschützte Datei aussieht und tatsächlich existiert, auch nach dem Einsetzen von Variablen (`$HOME`, `$env:NAME`, `%NAME%`) und unter Windows mit Git-Bash-Pfaden wie `/c/...`. Das ist Token-Prüfung und umgehbar (zum Beispiel über Skripte oder Variablen). Der Guard ist eine Sicherung gegen Versehen, kein Schutz gegen böse Absicht.
 
-Agenten ohne Start-Hook bekommen den Kontext von Hand: `python <motor>/hub.py context --cwd <arbeitsordner>` gibt dasselbe aus (`<motor>` ist der Motor-Ordner, Standard `$HOME/hub-motor`; wo der Alias `hub` existiert, reicht `hub context --cwd <arbeitsordner>`). Die mitgelieferte `AGENTS.md` weist den Agenten mit dem vollen Aufruf an, das zu tun, wenn die Zeile `Hub-Session:` fehlt. Der Alias fehlt in der Shell des Agenten meist.
+Agenten ohne Start-Hook bekommen den Kontext von Hand: `python <motor>/hub.py context --cwd <arbeitsordner>` gibt dasselbe aus (`<motor>` ist der Motor-Ordner, Standard `$HOME/hub-motor`; wo der Alias `hub` existiert, reicht `hub context --cwd <arbeitsordner>`). Die mitgelieferte `AGENTS.md` weist den Agenten mit dem vollen Aufruf an, das zu tun, wenn die Zeile `Hub-Session:` fehlt. Der Alias fehlt in der Shell des Agenten meist; die Zeile `Hub-Befehl:` im Kontext nennt deshalb den vollen Aufruf, den die Skills verwenden.
 
 Die Tabelle aller Unterschiede, die Quellen und eine Anleitung zum Anschließen weiterer Agenten stehen in [docs/agenten.md](docs/agenten.md).
 
