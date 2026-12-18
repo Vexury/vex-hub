@@ -1,0 +1,128 @@
+# Hub-Motor
+
+Ein persönlicher Wissens-Hub für Coding-Agenten. Dein Wissen (Fakten, Entscheidungen, offene Punkte, Arbeitsregeln) liegt als Markdown in einem Git-Repo, dem Inhalts-Repo. Der Motor in diesem Repo verbindet es mit Claude Code und Codex CLI: Beim Start einer Session bekommt der Agent Fristen, offene Punkte und die Wiki-Seite des Projekts, in dem er läuft. Neue Erkenntnisse schreibt er nach deinem Okay zurück ins Wiki.
+
+Motor und Inhalt sind getrennt. Der Motor ist öffentlich und enthält keine persönlichen Daten. Dein Inhalts-Repo bleibt privat und gehört dir.
+
+Autor: [Vexury](https://vexury.dev). Lizenz: MIT.
+
+## Voraussetzungen
+
+- Git
+- Python 3.10 oder neuer, nur Standardbibliothek, keine Pakete
+- Claude Code oder Codex CLI (beide gleichzeitig geht auch)
+
+Windows ist der zuerst getestete Pfad, macOS und Linux laufen über die CI.
+
+## Einrichtung
+
+```
+git clone <url-dieses-repos> ~/hub-motor
+python ~/hub-motor/hub.py init
+python ~/hub-motor/hub.py project add meine-app ~/code/meine-app
+git -C ~/hub remote add origin <url-deines-privaten-repos>
+```
+
+Danach den Agenten in `~/code/meine-app` starten. Beim Session-Start erscheint die Zeile `Hub-Session:` samt Kontext.
+
+Was `init` macht:
+
+- legt das Inhalts-Repo an (Standard `~/hub`, anderer Ort mit `--content <ordner>`), kopiert die Vorlage hinein und setzt ein Git-Repo auf. Vorhandene Dateien werden nie überschrieben.
+- trägt drei Hooks (Session-Start, vor und nach Tool-Aufrufen) in die Konfiguration der Agenten ein. Fremde Einträge bleiben unangetastet, ein zweiter Lauf dupliziert nichts. Mit `--agents claude,codex` wählst du die Agenten, sonst nimmt `init` die vorhandenen (`~/.claude`, `~/.codex`).
+- verlinkt die Skills `sync-wiki` und `end-session` in die Skill-Ordner der Agenten.
+
+`hub project add` legt einen Link in `projects/`, einen Eintrag in `projects.json` und eine Wiki-Seite an. In den Projektordner schreibt der Motor nie.
+
+Für den Alltag lohnt sich ein Alias.
+
+PowerShell (in `$PROFILE`):
+
+```
+function hub { python "$HOME/hub-motor/hub.py" @args }
+```
+
+Bash oder Zsh:
+
+```
+alias hub='python3 ~/hub-motor/hub.py'
+```
+
+`hub doctor` prüft die Einrichtung (Python, Git, Inhalts-Repo, Hooks, kaputte Links).
+
+## Ordneraufbau
+
+Motor (dieses Repo):
+
+```
+hub-motor/
+├── hub.py          Einstiegspunkt
+├── hub/            der Code
+├── skills/         sync-wiki, end-session
+├── template/       Vorlage für ein neues Inhalts-Repo
+└── docs/agenten.md Unterschiede zwischen den Agenten
+```
+
+Inhalts-Repo (deins):
+
+```
+hub/
+├── AGENTS.md      Regeln für Sessions im Hub (CLAUDE.md verweist darauf)
+├── profil.md      wer du bist, Arbeitsweise, ein Satz pro Projekt
+├── projects.json  Projektname zu Wiki-Seite
+├── projects/      Links auf die Projektordner dieser Maschine, nicht committet
+├── skills/        eigene Skills
+└── wiki/          eine Seite pro Projekt oder Thema, Vorlage in _template.md
+```
+
+## Was gehört wohin
+
+| Was | Wohin |
+|---|---|
+| Wer du bist, Stil, Konventionen, ein Satz pro Projekt | `profil.md` (unter 80 Zeilen, wird in jeder Session geladen) |
+| Fakten, Entscheidungen, offene Punkte zu einem Projekt | `wiki/<name>.md` |
+| Wie der Agent im Hub arbeiten soll | `AGENTS.md` |
+| Wiederholbare Abläufe | eigener Skill unter `skills/<name>/SKILL.md` |
+| Code-Details eines Projekts | im Projekt-Repo selbst |
+| Passwörter, Keys, Tokens | nirgends im Hub |
+| Session-Verläufe | nirgends, Git hat die Historie |
+
+Wiki-Seiten folgen der Vorlage: Kurzfassung, Fakten, Entscheidungen mit Datum und Grund, Offen, Fallen und Gelerntes. Fakten werden ersetzt statt verlängert. Marker steuern das Cockpit: `frist:YYYY-MM-DD`, `termin:YYYY-MM-DD`, `monatlich zum N.`, `id:<name>` und `wartet:<name>`.
+
+## Befehle
+
+| Befehl | Zweck |
+|---|---|
+| `hub init` | Inhalts-Repo anlegen, Agenten anbinden |
+| `hub doctor` | Einrichtung prüfen |
+| `hub update` | Motor aktualisieren |
+| `hub cockpit [--full]` | Fristen, offene Punkte, Wartungshinweise |
+| `hub context --cwd <ordner>` | Session-Start-Kontext ausgeben |
+| `hub project add <name> <pfad>` | Projekt verknüpfen |
+| `hub project list` | Projekte auflisten |
+| `hub link-skills` | Skills neu verlinken |
+
+## Eine Session
+
+1. Agent im Projektordner starten. Der Hook pullt das Inhalts-Repo (nur wenn es einen Remote hat), zeigt das Cockpit und die Wiki-Seite des Projekts.
+2. Arbeiten. Ein Guard sperrt `.env`, private Schlüssel und Credential-Dateien. Ein weiterer Hook merkt sich, welche Dateien im Hub geändert wurden.
+3. `sync-wiki`: Der Agent schlägt vor, was dauerhaft ins Wiki gehört, und trägt es nach deinem Okay ein.
+4. `end-session`: committet nur die Dateien dieser Session, pusht, meldet lose Enden. Es gibt keinen Auto-Push.
+
+## Updates
+
+`hub update` holt den Motor per `git pull --ff-only` und richtet die Agenten neu ein. Der Motor aktualisiert sich nie von selbst, auch nicht beim Session-Start: Er läuft als Hook mit Zugriff auf deine Dateien, und neuer Code soll erst nach deiner Prüfung dazukommen. Der Session-Start fragt höchstens einmal am Tag per `git fetch` nach und meldet, dass ein Update bereitliegt. Das Inhalts-Repo wird dagegen bei jedem Start gepullt.
+
+## Agenten
+
+Claude Code ist der Referenzpfad. Codex CLI besteht denselben Einrichtungstest, hat aber eine Lücke: Es gibt dort kein eigenes Lese-Werkzeug, Dateien werden über die Shell gelesen. Die Sperre prüft deshalb bei Shell-Befehlen jedes Wort, das wie eine geschützte Datei aussieht und tatsächlich existiert. Das ist Token-Prüfung und umgehbar (zum Beispiel über Skripte oder Variablen). Der Guard ist eine Sicherung gegen Versehen, kein Schutz gegen böse Absicht.
+
+Agenten ohne Start-Hook bekommen den Kontext von Hand: `hub context --cwd <ordner>` gibt dasselbe aus. Die mitgelieferte `AGENTS.md` weist den Agenten an, das zu tun, wenn die Zeile `Hub-Session:` fehlt.
+
+Die Tabelle aller Unterschiede, die Quellen und eine Anleitung zum Anschließen weiterer Agenten stehen in [docs/agenten.md](docs/agenten.md).
+
+## Grenzen
+
+- Nur Claude Code und Codex CLI sind angebunden.
+- Der Guard erkennt Dateinamen und Muster, keine Inhalte.
+- `hub project add` setzt einen Link auf den Projektordner. Unter Windows ist das eine Junction, auf anderen Systemen ein Symlink.
+- Mehrere parallele Sessions im selben Hub sind möglich. Der Motor verhindert Überschneidungen nicht, die Skills fragen bei fremden Änderungen nach.
