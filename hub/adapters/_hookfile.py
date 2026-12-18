@@ -51,25 +51,6 @@ def merge_hooks(file: Path, groups: dict[str, list[dict]]) -> bool:
     return True
 
 
-def has_commands(file: Path, needles: list[str]) -> bool:
-    try:
-        hooks = load(file).get("hooks")
-        if not isinstance(hooks, dict):
-            return False
-        commands = []
-        for groups in hooks.values():
-            if not isinstance(groups, list):
-                continue
-            for group in groups:
-                inner = group.get("hooks") if isinstance(group, dict) else None
-                if not isinstance(inner, list):
-                    continue
-                commands.extend(h["command"] for h in inner if isinstance(h, dict) and isinstance(h.get("command"), str))
-        return all(any(n in c and ours(c) for c in commands) for n in needles)
-    except (SetupError, OSError):
-        return False
-
-
 def our_commands(file: Path) -> dict[str, list[str]]:
     try:
         hooks = load(file).get("hooks")
