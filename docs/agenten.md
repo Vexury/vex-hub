@@ -7,7 +7,7 @@ Stand: 2026-12-18. Die Fakten stammen aus den offiziellen Quellen unten. Die Age
 | Fähigkeit | Claude Code | Codex CLI |
 |---|---|---|
 | Kontext beim Start | Hook `SessionStart`, JSON mit `additionalContext` | Hook `SessionStart`, JSON mit `additionalContext`. Lücke: Grenze von etwa 2.500 Token, bei großen Cockpits wird gekürzt |
-| Sperre vor Tool-Aufrufen | Hook `PreToolUse` für `Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash`, `PowerShell`, Antwort als JSON `deny` mit Exit 0 | Hook `PreToolUse` für `Bash` und `apply_patch`, Sperre per Exit 2 mit Begründung auf stderr. Lücke: kein Lese-Werkzeug, Lesen läuft über die Shell, die Sperre greift dort über Token-Prüfung |
+| Sperre vor Tool-Aufrufen | Hook `PreToolUse` für `Read`, `Edit`, `Write`, `NotebookEdit`, `Bash`, `PowerShell` (zusätzlich `MultiEdit`, in der Doku nicht belegt, siehe offene Punkte), Antwort als JSON `deny` mit Exit 0 | Hook `PreToolUse` für `Bash` und `apply_patch`, Sperre per Exit 2 mit Begründung auf stderr. Lücke: kein Lese-Werkzeug, Lesen läuft über die Shell, die Sperre greift dort über Token-Prüfung |
 | Dateiliste nach Änderungen | Hook `PostToolUse` für die Edit-Werkzeuge, `Bash` und `PowerShell` | Hook `PostToolUse` für `Bash` und `apply_patch`. Lücke: `*** Move to:` in Patches wird nicht erfasst, der Pfad aus `apply_patch` stammt nur aus der Doku |
 | Profil | `profil.md` per `@`-Import in `~/.claude/CLAUDE.md` (Block zwischen `<!-- hub:begin -->` und `<!-- hub:end -->`) | `profil.md` wird beim Session-Start in den Kontext gehängt |
 | Skills | Links in `~/.claude/skills/<name>` | Links in `~/.agents/skills/<name>` |
@@ -48,18 +48,20 @@ Vorlagen wie `.env.example`, `.env.sample` und `.env.template` sind ohnehin frei
 
 ### Claude Code
 
-Quellen: https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills
+Quellen: https://code.claude.com/docs/en/hooks, https://code.claude.com/docs/en/skills, https://code.claude.com/docs/en/tools-reference, https://code.claude.com/docs/en/memory
 
 - Hook-Konfiguration: `~/.claude/settings.json` (alle Projekte), `.claude/settings.json` (Projekt), `.claude/settings.local.json` (Projekt, nicht eingecheckt).
 - Struktur: `{"hooks": {"<Ereignis>": [{"matcher": "...", "hooks": [{"type": "command", "command": "..."}]}]}}`.
 - Stdin (JSON) bei allen Ereignissen: `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`. PreToolUse und PostToolUse zusätzlich `tool_name`, `tool_input`, `tool_use_id`. SessionStart zusätzlich `source` (`startup`, `resume`, `clear`, `compact`, `fork`) und `model`.
 - Werkzeugnamen: `Bash`, `Edit`, `Write`, `NotebookEdit`, `PowerShell`, MCP als `mcp__<server>__<tool>`. Matcher sind Regex wie `Edit|Write`.
-- Blockieren: PreToolUse mit Exit 2 blockiert den Aufruf, stderr geht an Claude. Der Motor nutzt stattdessen JSON mit `permissionDecision: "deny"` und Exit 0. Unter Windows ohne Git Bash gilt: Exit 2 blockiert, Exit 0 lässt durch, jeder andere Code zählt als Fehler. Der Motor liefert nur 0 und 2.
+- Blockieren: PreToolUse mit Exit 2 blockiert den Aufruf, stderr geht an Claude. Der Motor nutzt stattdessen JSON mit `hookSpecificOutput.permissionDecision: "deny"` und Exit 0 (Beispiel in der Hooks-Doku). Unter Windows ohne Git Bash gilt: Exit 2 blockiert, Exit 0 lässt durch, jeder andere Code zählt als Fehler. Der Motor liefert nur 0 und 2.
 - Kontext: Bei SessionStart wird Klartext auf stdout bei Exit 0 als Kontext übernommen, alternativ JSON `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "..."}}`. Die JSON-Form ist aus dem PostToolUse-Beispiel abgeleitet, nicht wörtlich belegt, der Einrichtungstest prüft nur die Ausgabe des Motors. Grenze 10.000 Zeichen.
 - Shell unter Windows: Feld `shell` am Hook. `"bash"` ist Standard und startet Git Bash (`sh` auf macOS und Linux). Ist Git Bash nicht installiert, wird PowerShell genommen. Mit `args` (Exec-Form) wird ohne Shell gestartet, dann muss `command` eine echte ausführbare Datei sein, keine `.cmd` oder `.bat`.
 - Skills: persönlich `~/.claude/skills/<name>/SKILL.md`, Projekt `.claude/skills/<name>/SKILL.md`. Frontmatter: `name`, `description` und optionale Felder. Symlinks auf Skill-Ordner werden gefolgt. Junctions sind in der Doku nicht erwähnt, der Motor legt sie unter Windows trotzdem an, weil sie ohne Entwicklermodus funktionieren (nicht gegen Claude Code Doku belegt, siehe offene Punkte).
 - Globale Anweisungen: `~/.claude/CLAUDE.md`.
-- Offen, nicht wörtlich aus der Doku belegt: der Werkzeugname `Read` und `MultiEdit` in den Matchern, die JSON-Antwort `permissionDecision: "deny"` (Quelle wäre https://code.claude.com/docs/en/hooks) und der `@`-Import einer Datei in `~/.claude/CLAUDE.md` (Quelle wäre https://code.claude.com/docs/en/memory). Siehe offene Punkte.
+- Werkzeugnamen als exakte Strings für Hook-Matcher: Doku https://code.claude.com/docs/en/tools-reference (Tabelle mit `Read`, `Edit`, `Write`, `NotebookEdit`, `Bash`, `PowerShell`). `MultiEdit` steht in keiner der gelesenen Seiten; der Motor führt es als Vorsicht im Matcher mit, ohne dass die Doku es bestätigt.
+- Sperre per JSON: Beispiel in https://code.claude.com/docs/en/hooks mit `hookSpecificOutput` aus `hookEventName: "PreToolUse"`, `permissionDecision: "deny"` und `permissionDecisionReason`.
+- Import: https://code.claude.com/docs/en/memory, "CLAUDE.md files can import additional files using `@path/to/import` syntax", Beispiel `@~/.claude/my-project-instructions.md`, unter Windows mit Schrägstrichen (`@C:/Users/me/docs/...`). Der Motor schreibt den Import in die benutzerweite `~/.claude/CLAUDE.md` mit absolutem Pfad.
 
 ### Codex CLI
 
@@ -87,7 +89,7 @@ Quellen: https://developers.openai.com/codex/hooks (leitet auf https://learn.cha
 
 - [ ] PowerShell als Hook-Shell bei Claude Code ohne Git Bash: Ein Befehl, der mit einem Text in Anführungszeichen beginnt (Pfad mit Leerzeichen, zum Beispiel `C:/Users/Jörg Müller`), wird dort als Ausdruck gewertet und scheitert. Getestet sind cmd und Git Bash. Ersatz bei Bedarf: dem Befehl in der Konfiguration ein `&` voranstellen.
 - [ ] Schreibt Codex Befehle mit Leerzeichen im Pfad korrekt an `cmd.exe` durch (die Befehlszeile wird in Anführungszeichen umschlossen)? Mit echtem Codex-Lauf prüfen, der Einrichtungstest startet die Befehle nur über `shell=True`.
-- [ ] Claude Code: `Read`, `MultiEdit`, JSON `deny` und `@`-Import gegen die Hooks- und Memory-Doku belegen.
+- [ ] Claude Code: Gibt es ein Werkzeug `MultiEdit`? Die Doku nennt es nicht. Bleibt es ohne Beleg, aus dem Matcher in `hub/adapters/claude.py` entfernen.
 - [ ] Exakte SessionStart-JSON-Form von Claude Code gegen den vollständigen Doku-Abschnitt prüfen.
 - [ ] Werden Junctions für Skill-Ordner von Claude Code und Codex gefolgt, oder braucht es Symlinks?
 - [ ] `~/.codex/AGENTS.md` als Ort der globalen Codex-Anweisungen gegen die Doku belegen.
