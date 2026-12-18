@@ -1,10 +1,10 @@
 import argparse
 import sys
-from datetime import date
+from datetime import date, datetime
 
 from pathlib import Path
 
-from hub import cockpit, projects, wiki
+from hub import cockpit, events, projects, wiki
 from hub.paths import load_paths
 
 COMMANDS = {
@@ -14,6 +14,7 @@ COMMANDS = {
     "cockpit": "Überblick über Fristen und offene Punkte ausgeben",
     "project": "Projekte verwalten",
     "hook": "Hook-Ereignis eines Agenten verarbeiten",
+    "context": "Session-Start-Kontext ausgeben (Ersatz für Agenten ohne Hooks)",
     "link-skills": "Skills in die Agent-Ordner verlinken",
 }
 
@@ -33,6 +34,15 @@ def _cockpit(args: argparse.Namespace) -> int:
         text = cockpit.full(pages, today, paths.wiki)
     else:
         text = cockpit.brief(pages, today, paths.content, days=args.days)
+    if text:
+        print(text)
+    return 0
+
+
+def _context(args: argparse.Namespace) -> int:
+    paths = load_paths()
+    event = events.Event(kind="session_start", session_id="", cwd=args.cwd or str(Path.cwd()), source="startup")
+    text = events.build_context(event, paths, include_profile=True, now=datetime.now(), with_session=False)
     if text:
         print(text)
     return 0
@@ -66,6 +76,9 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--today", help="YYYY-MM-DD, für Tests")
             p.add_argument("--days", type=int, default=30, help="Zeitraum der Fristen in Tagen")
             p.set_defaults(func=_cockpit)
+        if name == "context":
+            p.add_argument("--cwd", help="Arbeitsordner, Standard ist der aktuelle Ordner")
+            p.set_defaults(func=_context)
         if name == "project":
             psub = p.add_subparsers(dest="project_command", metavar="<aktion>", required=True)
             add = psub.add_parser("add", help="Projekt verknüpfen", description="Projekt verknüpfen")
