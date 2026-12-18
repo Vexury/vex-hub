@@ -109,11 +109,12 @@ def full(pages, today, wiki: Path) -> str:
     m = maintenance(pages, today, wiki)
     out.append("\n# Wartung")
     start = len(out)
+    max_line = f"{MAX_LINE:,}".replace(",", ".")
     out += [f"- Stand älter als {STALE_DAYS} Tage: {n} ({d.isoformat()})" for n, d in m.stale]
     out += [f"- Toter Link in {n}: [[{t}]]" for n, t in m.missing_links]
     out += [f"- id:{slug} doppelt: [{a.page}] Zeile {a.line} und [{b.page}] Zeile {b.line}" for slug, a, b in m.duplicate_ids]
     out += [f"- Datum ohne frist:/termin:-Marker in {d.page}: {_short(d.text, 90)} ({d.date.isoformat()})" for d in m.unmarked]
-    out += [f"- Logbuch-Verdacht, Zeile über {MAX_LINE:,} Zeichen: {n}:{i} ({k} Zeichen), auf den aktuellen Stand verdichten".replace(",", ".") for n, i, k in m.long_lines]
+    out += [f"- Logbuch-Verdacht, Zeile über {max_line} Zeichen: {n}:{i} ({k} Zeichen), auf den aktuellen Stand verdichten" for n, i, k in m.long_lines]
     out += [f"- Logbuch-Verdacht, Abschnitt mit {k} Einträgen: {n} / {s}, Überholtes streichen oder aufteilen" for n, s, k in m.big_sections]
     out += [f"- Seite über {MAX_PAGE_BYTES // 1000} KB: {n} ({s // 1000} KB), aufteilen oder straffen" for n, s in m.large]
     if len(out) == start:

@@ -115,3 +115,9 @@ def test_cli_cockpit_silent_without_wiki(tmp_path, capsys, monkeypatch):
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     assert cli.main(["cockpit"]) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_full_long_line_message_keeps_commas(tmp_path):
+    page(tmp_path, "a,b", "# A\nStand: 2026-09-01\n## Fakten\n- " + "x" * 1300 + "\n")
+    out = cockpit.full(load(tmp_path), TODAY, tmp_path)
+    assert "- Logbuch-Verdacht, Zeile über 1.200 Zeichen: a,b:4 (1302 Zeichen), auf den aktuellen Stand verdichten" in out
