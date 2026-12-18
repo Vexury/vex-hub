@@ -97,6 +97,8 @@ def _doctor(args: argparse.Namespace) -> int:
 
 def _update(args: argparse.Namespace) -> int:
     paths = load_paths()
+    if args.nur_einrichten:
+        return _guarded(lambda: setup.reinstall(paths))
     return _guarded(lambda: setup.update(paths))
 
 
@@ -141,6 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "doctor":
             p.set_defaults(func=_doctor)
         if name == "update":
+            p.add_argument("--nur-einrichten", action="store_true", help=argparse.SUPPRESS)
             p.set_defaults(func=_update)
         if name == "link-skills":
             p.set_defaults(func=_link_skills)

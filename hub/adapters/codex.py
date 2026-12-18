@@ -71,5 +71,9 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
     return ["Codex: bereits eingerichtet"]
 
 
+def config_file(paths: HubPaths) -> Path:
+    return _hooks_file(paths)
+
+
 def installed(paths: HubPaths) -> bool:
-    return _hookfile.has_commands(_hooks_file(paths), [f"hook codex {name}" for _, _, name in HOOKS])
+    return "SessionStart" not in _hookfile.missing(_hooks_file(paths), NAME, HOOKS)

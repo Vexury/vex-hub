@@ -4,6 +4,7 @@ from pathlib import Path
 from hub.adapters import _hookfile
 from hub.events import Event, Result
 from hub.paths import HubPaths
+from hub.setup import SetupError
 
 NAME = "claude"
 CONTEXT_BUDGET = 9500
@@ -72,10 +73,13 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
     if _hookfile.merge_hooks(file, groups):
         lines.append(f"Claude Code: Hooks in {file.as_posix()} eingetragen")
     md = file.parent / "CLAUDE.md"
-    block = f"{BEGIN}\n@{paths.content.as_posix()}/profil.md\n{END}"
+    target = paths.content.as_posix().replace(" ", "\\ ")
+    block = f"{BEGIN}\n@{target}/profil.md\n{END}"
     current = md.read_text(encoding="utf-8") if md.exists() else ""
     start = current.find(BEGIN)
     end = current.find(END, start) if start >= 0 else -1
+    if start >= 0 and end < 0:
+        raise SetupError(f"{md.as_posix()} enthält {BEGIN} ohne {END}. Bitte die Zeile löschen oder {END} ergänzen, ich ändere die Datei nicht.")
     if start >= 0 and end >= 0:
         new = current[:start] + block + current[end + len(END):]
     elif current:
@@ -88,5 +92,9 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
     return lines or ["Claude Code: bereits eingerichtet"]
 
 
+def config_file(paths: HubPaths) -> Path:
+    return _settings_file(paths)
+
+
 def installed(paths: HubPaths) -> bool:
-    return _hookfile.has_commands(_settings_file(paths), [f"hook claude {name}" for _, _, name in HOOKS])
+    return "SessionStart" not in _hookfile.missing(_settings_file(paths), NAME, HOOKS)

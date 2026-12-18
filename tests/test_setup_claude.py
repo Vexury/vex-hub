@@ -107,3 +107,26 @@ def test_hook_command_without_spaces_runs_in_powershell(tmp_path):
             assert _run(["bash", "-c", cmd]).returncode == 0
         if sys.platform == "win32" and shutil.which("powershell"):
             assert _run(["powershell", "-NoProfile", "-Command", cmd]).returncode == 0
+
+
+def test_claude_md_import_escapes_spaces(tmp_path):
+    from hub.paths import HubPaths
+
+    home = tmp_path / "home"
+    paths = HubPaths(engine=tmp_path, content=tmp_path / "Jörg Müller" / "mein hub", home=home)
+    claude.install(paths, PREFIX)
+    text = (home / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
+    expected = (tmp_path / "Jörg Müller" / "mein hub").as_posix().replace(" ", "\\ ")
+    assert f"@{expected}/profil.md\n" in text
+    assert "Jörg\\ Müller/mein\\ hub/profil.md" in text
+
+
+def test_claude_md_begin_without_end_keeps_user_content(hub_env):
+    md = hub_env.home / ".claude" / "CLAUDE.md"
+    md.parent.mkdir(parents=True)
+    original = "# Eigenes\n<!-- hub:begin -->\nWichtig, bleibt.\n"
+    md.write_text(original, encoding="utf-8")
+    for _ in range(2):
+        with pytest.raises(setup.SetupError, match="hub:end"):
+            claude.install(hub_env, PREFIX)
+        assert md.read_text(encoding="utf-8") == original

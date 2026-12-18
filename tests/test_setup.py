@@ -147,7 +147,7 @@ def _git(*args, cwd):
     subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com", *args], cwd=cwd, check=True, capture_output=True)
 
 
-def test_update_leaves_content_untouched(fresh, tmp_path):
+def test_update_leaves_content_untouched(fresh, tmp_path, monkeypatch):
     setup.init(fresh, ["claude"])
     before = snapshot(fresh.content)
     origin = tmp_path / "origin"
@@ -161,6 +161,7 @@ def test_update_leaves_content_untouched(fresh, tmp_path):
     (origin / "a.txt").write_text("2", encoding="utf-8")
     _git("commit", "-q", "-am", "zwei", cwd=origin)
     paths = HubPaths(engine=clone, content=fresh.content, home=fresh.home)
+    monkeypatch.setattr(setup, "_reinstall_fresh", lambda p: ["neu eingerichtet"])
     lines = setup.update(paths)
     assert (clone / "a.txt").read_text(encoding="utf-8") == "2"
     assert snapshot(fresh.content) == before
@@ -215,3 +216,133 @@ def test_template_wiki_parses_with_real_wiki_code():
     assert "[[beispiel-app]]" in "\n".join(by_name["steuer"].lines)
     m = wiki.maintenance(pages, today, TEMPLATE / "wiki")
     assert m.missing_links == [] and m.stale == [] and m.duplicate_ids == []
+
+
+def _isolated_git(monkeypatch, tmp_path, identity):
+    empty = tmp_path / "leere-gitconfig"
+    empty.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for key in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(key, raising=False)
+    if identity:
+        for key, value in (("GIT_AUTHOR_NAME", "Test"), ("GIT_AUTHOR_EMAIL", "test@example.com"),
+                           ("GIT_COMMITTER_NAME", "Test"), ("GIT_COMMITTER_EMAIL", "test@example.com")):
+            monkeypatch.setenv(key, value)
+    else:
+        monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+        monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.useConfigOnly")
+        monkeypatch.setenv("GIT_CONFIG_VALUE_0", "true")
+
+
+def _git_out(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8")
+
+
+def test_init_commits_template_files(fresh, tmp_path, monkeypatch):
+    _isolated_git(monkeypatch, tmp_path, identity=True)
+    lines = setup.init(fresh, ["claude"])
+    assert _git_out(fresh.content, "log", "--format=%s").stdout.strip() == "Hub angelegt"
+    committed = _git_out(fresh.content, "ls-files").stdout.split()
+    assert sorted(committed) == sorted(FILES)
+    assert _git_out(fresh.content, "status", "--porcelain").stdout == ""
+    assert any("Hub angelegt" in ln for ln in lines)
+
+
+def test_init_without_identity_prints_commands(fresh, tmp_path, monkeypatch):
+    _isolated_git(monkeypatch, tmp_path, identity=False)
+    lines = setup.init(fresh, ["claude"])
+    assert _git_out(fresh.content, "rev-parse", "HEAD").returncode != 0
+    text = "\n".join(lines)
+    assert "Hinweis:" in text and "user.email" in text
+    add = [ln for ln in lines if f'git -C "{fresh.content.as_posix()}" add ' in ln]
+    assert len(add) == 1 and sorted(add[0].split(" add ")[1].split()) == sorted(FILES)
+    assert 'commit -m "Hub angelegt"' in text
+
+
+def test_init_into_existing_repo_does_not_commit(hub_env):
+    (hub_env.home / ".claude").mkdir()
+    setup.init(hub_env, ["claude"])
+    assert _git_out(hub_env.content, "rev-parse", "HEAD").returncode != 0
+
+
+def _remove_hook(paths, agent_file, event):
+    data = json.loads(agent_file.read_text(encoding="utf-8"))
+    del data["hooks"][event]
+    agent_file.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_missing_pre_and_post_hooks_are_hints(fresh):
+    setup.init(fresh, ["claude"])
+    settings = fresh.home / ".claude" / "settings.json"
+    _remove_hook(fresh, settings, "PreToolUse")
+    _remove_hook(fresh, settings, "PostToolUse")
+    assert claude.installed(fresh)
+    lines, code = setup.doctor(fresh)
+    assert code == 0
+    assert any(ln.startswith("Hinweis:") and "Sperre ist ausgeschaltet" in ln for ln in lines)
+    assert any(ln.startswith("Hinweis:") and "PostToolUse" in ln for ln in lines)
+    setup.reinstall(fresh)
+    hooks = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+    assert "PreToolUse" in hooks and "PostToolUse" in hooks
+
+
+def test_without_session_start_hook_not_installed(fresh):
+    setup.init(fresh, ["claude"])
+    _remove_hook(fresh, fresh.home / ".claude" / "settings.json", "SessionStart")
+    assert not claude.installed(fresh)
+
+
+def test_doctor_reports_missing_and_foreign_interpreter(fresh):
+    import sys
+
+    setup.init(fresh, ["claude"])
+    claude.install(fresh, '"/kein/python-weg" "/e/hub.py"')
+    lines, code = setup.doctor(fresh)
+    assert code == 1
+    errors = [ln for ln in lines if ln.startswith("Fehler:") and "/kein/python-weg" in ln]
+    assert len(errors) == 1 and "hub init erneut ausführen" in errors[0]
+    other = setup._quote(Path(sys.executable).as_posix()) + " /anders/hub.py"
+    claude.install(fresh, other)
+    lines, code = setup.doctor(fresh)
+    assert code == 0
+    hints = [ln for ln in lines if ln.startswith("Hinweis:") and "/anders/hub.py" in ln]
+    assert len(hints) == 1 and "hub init erneut ausführen" in hints[0]
+
+
+def test_update_reinstalls_in_fresh_process(fresh, tmp_path, monkeypatch):
+    import sys
+
+    setup.init(fresh, ["claude"])
+    calls = []
+    monkeypatch.setattr(setup, "_pull_engine", lambda paths: "Already up to date.")
+
+    def fake_run(cmd, **kw):
+        calls.append((cmd, kw))
+        return subprocess.CompletedProcess(cmd, 0, "Claude Code: bereits eingerichtet\n", "")
+
+    monkeypatch.setattr(setup.subprocess, "run", fake_run)
+    lines = setup.update(fresh)
+    cmd, kw = calls[0]
+    assert cmd == [sys.executable, str(fresh.engine / "hub.py"), "update", "--nur-einrichten"]
+    assert kw["env"]["HOME"] == str(fresh.home) and kw["env"]["USERPROFILE"] == str(fresh.home)
+    assert kw["env"]["HUB_CONTENT"] == str(fresh.content)
+    assert "Claude Code: bereits eingerichtet" in lines
+
+
+def test_update_reports_failed_reinstall(fresh, monkeypatch):
+    monkeypatch.setattr(setup, "_pull_engine", lambda paths: "ok")
+    monkeypatch.setattr(setup.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, "", "kaputt"))
+    with pytest.raises(setup.SetupError, match="hub init"):
+        setup.update(fresh)
+
+
+def test_cli_hidden_reinstall_flag(fresh, monkeypatch, capsys):
+    setup.init(fresh, ["claude"])
+    _remove_hook(fresh, fresh.home / ".claude" / "settings.json", "PreToolUse")
+    monkeypatch.setattr(cli, "load_paths", lambda *a, **k: fresh)
+    assert cli.main(["update", "--nur-einrichten"]) == 0
+    assert "PreToolUse" in json.loads((fresh.home / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    with pytest.raises(SystemExit):
+        cli.main(["update", "--help"])
+    assert "nur-einrichten" not in capsys.readouterr().out

@@ -68,3 +68,43 @@ def has_commands(file: Path, needles: list[str]) -> bool:
         return all(any(n in c and ours(c) for c in commands) for n in needles)
     except (SetupError, OSError):
         return False
+
+
+def our_commands(file: Path) -> dict[str, list[str]]:
+    try:
+        hooks = load(file).get("hooks")
+    except (SetupError, OSError):
+        return {}
+    if not isinstance(hooks, dict):
+        return {}
+    out: dict[str, list[str]] = {}
+    for event, groups in hooks.items():
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            inner = group.get("hooks") if isinstance(group, dict) else None
+            if isinstance(inner, list):
+                out.setdefault(event, []).extend(h["command"] for h in inner if isinstance(h, dict) and ours(h.get("command")))
+    return out
+
+
+def missing(file: Path, agent: str, hooks) -> list[str]:
+    commands = our_commands(file)
+    return [event for event, _, name in hooks if not any(f"hook {agent} {name}" in c for c in commands.get(event, []))]
+
+
+def prefix_of(command: str) -> str:
+    for marker in ('hub.py" hook ', "hub.py hook "):
+        if marker in command:
+            return command[:command.index(marker) + len(marker) - len(" hook ")].strip()
+    return command.strip()
+
+
+def interpreter(command: str) -> str:
+    command = command.strip()
+    if command.startswith("& "):
+        command = command[2:].lstrip()
+    if command.startswith('"'):
+        end = command.find('"', 1)
+        return command[1:end] if end > 0 else command[1:]
+    return command.split(" ", 1)[0]

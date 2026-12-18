@@ -1,9 +1,10 @@
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-from hub import links, skills
+from hub import gitrun, links, skills
 from hub.paths import HubPaths, save_config
 
 
@@ -58,7 +59,7 @@ def _copy_template(paths: HubPaths) -> list[str]:
     root = _template(paths)
     if not root.is_dir():
         raise SetupError(f"Vorlage fehlt: {root.as_posix()}")
-    lines = []
+    copied = []
     for src in sorted(p for p in root.rglob("*") if p.is_file()):
         rel = src.relative_to(root)
         dst = paths.content / rel
@@ -66,8 +67,26 @@ def _copy_template(paths: HubPaths) -> list[str]:
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
-        lines.append(f"{rel.as_posix()} angelegt")
-    return lines
+        copied.append(rel.as_posix())
+    return copied
+
+
+def _initial_commit(content: Path, files: list[str]) -> list[str]:
+    if not files:
+        return []
+    added = gitrun.git(["add", "--", *files], content, timeout=60)
+    if added is not None and added.returncode == 0:
+        done = gitrun.git(["commit", "-q", "-m", "Hub angelegt"], content, timeout=60)
+        if done is not None and done.returncode == 0:
+            return ["Erster Commit \"Hub angelegt\" mit den Vorlagendateien"]
+    repo = content.as_posix()
+    return [
+        "Hinweis: Erster Commit nicht möglich, vermutlich fehlt die Git-Identität. Nachholen mit:",
+        '  git config --global user.name "Dein Name"',
+        '  git config --global user.email "du@example.com"',
+        f'  git -C "{repo}" add {" ".join(files)}',
+        f'  git -C "{repo}" commit -m "Hub angelegt"',
+    ]
 
 
 def _git_init(content: Path) -> list[str]:
@@ -92,8 +111,12 @@ def init(paths: HubPaths, agents: list[str] | None = None) -> list[str]:
     _require_git()
     paths.content.mkdir(parents=True, exist_ok=True)
     lines = [f"Inhalts-Ordner: {paths.content.as_posix()}"]
-    lines += _copy_template(paths)
-    lines += _git_init(paths.content)
+    copied = _copy_template(paths)
+    lines += [f"{rel} angelegt" for rel in copied]
+    created = _git_init(paths.content)
+    lines += created
+    if created:
+        lines += _initial_commit(paths.content, copied)
     save_config(paths)
     prefix = command_prefix(paths)
     for name in chosen:
@@ -102,6 +125,7 @@ def init(paths: HubPaths, agents: list[str] | None = None) -> list[str]:
         "Nächste Schritte:",
         "- Projekt verknüpfen: hub project add <name> <pfad>",
         "- Für den Hub ein Remote setzen: git -C <inhalts-ordner> remote add origin <url>",
+        "- Danach einmal pushen: git -C <inhalts-ordner> push -u origin <branch>",
         "- Den Agenten in einem Projektordner starten",
     ]
     return lines
@@ -117,6 +141,35 @@ def _broken_links(root: Path) -> list[Path]:
             if target is None or not target.exists():
                 broken.append(entry)
     return broken
+
+
+def _hook_checks(paths: HubPaths, name: str) -> list[str]:
+    from hub.adapters import _hookfile
+
+    adapter = _adapters()[name]
+    file = adapter.config_file(paths)
+    lines = []
+    for event in _hookfile.missing(file, name, adapter.HOOKS):
+        if event == "PreToolUse":
+            lines.append(f"Hinweis: {name}: Sperre ist ausgeschaltet (PreToolUse-Hook fehlt). hub update trägt ihn wieder ein.")
+        else:
+            lines.append(f"Hinweis: {name}: {event}-Hook fehlt, die Dateiliste der Session bleibt unvollständig. hub update trägt ihn wieder ein.")
+    current = command_prefix(paths)
+    seen = set()
+    for commands in _hookfile.our_commands(file).values():
+        for command in commands:
+            if f"hook {name} " not in command:
+                continue
+            prefix = _hookfile.prefix_of(command)
+            if prefix in seen:
+                continue
+            seen.add(prefix)
+            python = _hookfile.interpreter(command)
+            if not Path(python).exists():
+                lines.append(f"Fehler: {name}: Python für die Hooks fehlt ({python}). hub init erneut ausführen.")
+            elif prefix != current:
+                lines.append(f"Hinweis: {name}: Hooks rufen {prefix} auf, aktuell wäre es {current}. hub init erneut ausführen.")
+    return lines
 
 
 def doctor(paths: HubPaths) -> tuple[list[str], int]:
@@ -139,6 +192,7 @@ def doctor(paths: HubPaths) -> tuple[list[str], int]:
     for name in present:
         if _adapters()[name].installed(paths):
             lines.append(f"OK: {name} eingerichtet")
+            lines += _hook_checks(paths, name)
         else:
             lines.append(f"Fehler: {name} nicht eingerichtet. Mit hub init --agents {name} nachholen.")
         for link in _broken_links(_adapters()[name].SKILLS_DIR(paths.home)):
@@ -152,19 +206,42 @@ def doctor(paths: HubPaths) -> tuple[list[str], int]:
     return lines, 1 if any(ln.startswith("Fehler:") for ln in lines) else 0
 
 
-def update(paths: HubPaths) -> list[str]:
-    _require_git()
-    if not (paths.engine / ".git").exists():
-        raise SetupError("Fehler: Der Motor ist kein Git-Klon, hub update kann ihn nicht aktualisieren.")
+def _pull_engine(paths: HubPaths) -> str:
     try:
         result = subprocess.run(["git", "-C", str(paths.engine), "pull", "--ff-only"], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as exc:
         raise SetupError(f"Fehler: git pull fehlgeschlagen: {exc}") from exc
     if result.returncode != 0:
         raise SetupError(f"Fehler: git pull fehlgeschlagen: {(result.stderr or result.stdout).strip()}")
-    lines = [f"Motor: {(result.stdout.strip().splitlines() or ['aktualisiert'])[-1]}"]
+    return (result.stdout.strip().splitlines() or ["aktualisiert"])[-1]
+
+
+def reinstall(paths: HubPaths) -> list[str]:
+    lines = []
     prefix = command_prefix(paths)
     for name, adapter in _adapters().items():
         if adapter.installed(paths):
             lines += _install_agent(paths, name, prefix)
     return lines
+
+
+def _reinstall_fresh(paths: HubPaths) -> list[str]:
+    env = {**os.environ, "HOME": str(paths.home), "USERPROFILE": str(paths.home), "HUB_CONTENT": str(paths.content)}
+    cmd = [sys.executable, str(paths.engine / "hub.py"), "update", "--nur-einrichten"]
+    hint = "hub init erneut ausführen."
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+                                stdin=subprocess.DEVNULL, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise SetupError(f"Fehler: Einrichtung nach dem Update fehlgeschlagen ({exc}). {hint}") from exc
+    if result.returncode != 0:
+        raise SetupError(f"Fehler: Einrichtung nach dem Update fehlgeschlagen: {(result.stderr or result.stdout).strip()} {hint}")
+    return result.stdout.splitlines()
+
+
+def update(paths: HubPaths) -> list[str]:
+    _require_git()
+    if not (paths.engine / ".git").exists():
+        raise SetupError("Fehler: Der Motor ist kein Git-Klon, hub update kann ihn nicht aktualisieren.")
+    lines = [f"Motor: {_pull_engine(paths)}"]
+    return lines + _reinstall_fresh(paths)
