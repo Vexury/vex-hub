@@ -1,5 +1,5 @@
 [project]
-name = "hub-motor"
+name = "vex-hub"
 version = "0.1.0"
 description = "Persönlicher Wissens-Hub für Claude Code und Codex"
 requires-python = ">=3.10"

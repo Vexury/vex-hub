@@ -1,4 +1,4 @@
-# Hub-Motor
+# vex-hub
 
 Ein persönlicher Wissens-Hub für Coding-Agenten. Dein Wissen (Fakten, Entscheidungen, offene Punkte, Arbeitsregeln) liegt als Markdown in einem Git-Repo, dem Inhalts-Repo. Der Motor in diesem Repo verbindet es mit Claude Code und Codex CLI: Beim Start einer Session bekommt der Agent Fristen, offene Punkte und die Wiki-Seite des Projekts, in dem er läuft. Neue Erkenntnisse schreibt er nach deinem Okay zurück ins Wiki.
 
@@ -20,11 +20,11 @@ PowerShell (läuft in Windows PowerShell 5.1 und 7; unter Bash `$HOME` genauso v
 
 ```
 # 1. Motor holen
-git clone <url-dieses-repos> "$HOME/hub-motor"
+git clone <url-dieses-repos> "$HOME/vex-hub"
 # 2. Inhalts-Repo anlegen, Agenten anbinden
-python "$HOME/hub-motor/hub.py" init
+python "$HOME/vex-hub/hub.py" init
 # 3. Projekt verknüpfen
-python "$HOME/hub-motor/hub.py" project add meine-app "$HOME/code/meine-app"
+python "$HOME/vex-hub/hub.py" project add meine-app "$HOME/code/meine-app"
 # 4. Remote fürs Inhalts-Repo setzen
 git -C "$HOME/hub" remote add origin <url-deines-privaten-repos>
 # 5. Ersten Stand hochladen
@@ -49,13 +49,13 @@ Für den Alltag lohnt sich ein Alias.
 PowerShell (in `$PROFILE`):
 
 ```
-function hub { python "$HOME/hub-motor/hub.py" @args }
+function hub { python "$HOME/vex-hub/hub.py" @args }
 ```
 
 Bash oder Zsh:
 
 ```
-alias hub='python3 ~/hub-motor/hub.py'
+alias hub='python3 ~/vex-hub/hub.py'
 ```
 
 `hub doctor` prüft die Einrichtung (Python, Git, Inhalts-Repo, Hooks samt dem Python, das sie aufrufen, kaputte Links). Fehlt der Hook vor Tool-Aufrufen, meldet es `Hinweis: Sperre ist ausgeschaltet`.
@@ -65,7 +65,7 @@ alias hub='python3 ~/hub-motor/hub.py'
 Motor (dieses Repo):
 
 ```
-hub-motor/
+vex-hub/
 ├── hub.py          Einstiegspunkt
 ├── hub/            der Code
 ├── skills/         sync-wiki, end-session
@@ -129,7 +129,7 @@ Die Hooks rufen Python mit festem Pfad auf. Nach einem Python-Upgrade in einen n
 
 Claude Code ist der Referenzpfad. Codex CLI besteht denselben Einrichtungstest, hat aber eine Lücke: Es gibt dort kein eigenes Lese-Werkzeug, Dateien werden über die Shell gelesen. Die Sperre prüft deshalb bei Shell-Befehlen jedes Wort, das wie eine geschützte Datei aussieht und tatsächlich existiert, auch nach dem Einsetzen von Variablen (`$HOME`, `$env:NAME`, `%NAME%`) und unter Windows mit Git-Bash-Pfaden wie `/c/...`. Das ist Token-Prüfung und umgehbar (zum Beispiel über Skripte oder Variablen). Der Guard ist eine Sicherung gegen Versehen, kein Schutz gegen böse Absicht.
 
-Agenten ohne Start-Hook bekommen den Kontext von Hand: `python <motor>/hub.py context --cwd <arbeitsordner>` gibt dasselbe aus (`<motor>` ist der Motor-Ordner, Standard `$HOME/hub-motor`; wo der Alias `hub` existiert, reicht `hub context --cwd <arbeitsordner>`). Die mitgelieferte `AGENTS.md` weist den Agenten mit dem vollen Aufruf an, das zu tun, wenn die Zeile `Hub-Session:` fehlt. Der Alias fehlt in der Shell des Agenten meist; die Zeile `Hub-Befehl:` im Kontext nennt deshalb den vollen Aufruf, den die Skills verwenden.
+Agenten ohne Start-Hook bekommen den Kontext von Hand: `python <motor>/hub.py context --cwd <arbeitsordner>` gibt dasselbe aus (`<motor>` ist der Motor-Ordner, Standard `$HOME/vex-hub`; wo der Alias `hub` existiert, reicht `hub context --cwd <arbeitsordner>`). Die mitgelieferte `AGENTS.md` weist den Agenten mit dem vollen Aufruf an, das zu tun, wenn die Zeile `Hub-Session:` fehlt. Der Alias fehlt in der Shell des Agenten meist; die Zeile `Hub-Befehl:` im Kontext nennt deshalb den vollen Aufruf, den die Skills verwenden.
 
 Die Tabelle aller Unterschiede, die Quellen und eine Anleitung zum Anschließen weiterer Agenten stehen in [docs/agenten.md](docs/agenten.md).
 
