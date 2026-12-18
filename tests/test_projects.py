@@ -167,7 +167,8 @@ def _git(repo, *args):
 
 def _first_commit(paths):
     (paths.content / "profil.md").write_text("# Profil\n\n## Projekte\n", encoding="utf-8")
-    _git(paths.content, "add", "profil.md")
+    (paths.content / ".gitignore").write_text("projects/\n", encoding="utf-8")
+    _git(paths.content, "add", "profil.md", ".gitignore")
     _git(paths.content, "commit", "-q", "-m", "start")
 
 
