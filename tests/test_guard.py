@@ -1,3 +1,5 @@
+import os
+
 import pytest
 
 from hub.events import Event
@@ -60,3 +62,29 @@ def test_guard_path_resolved_against_event_cwd(tmp_path, monkeypatch):
     assert check(allowed) is None
     monkeypatch.chdir(tmp_path / ".ssh" if (tmp_path / ".ssh").exists() else tmp_path)
     assert check(allowed) is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Git-Bash-Pfade nur unter Windows")
+def test_guard_maps_git_bash_drive_paths(tmp_path):
+    (tmp_path / ".env").write_text("X=1", encoding="utf-8")
+    p = tmp_path.as_posix()
+    bash = f"/{p[0].lower()}{p[2:]}/.env"
+    assert check(Event("pre_tool", "s", "C:/", tool="shell", command=f"cat {bash}")) is not None
+
+
+def test_guard_expands_powershell_and_cmd_variables(tmp_path, monkeypatch):
+    (tmp_path / ".ssh").mkdir()
+    (tmp_path / ".ssh" / "id_x").write_text("k", encoding="utf-8")
+    monkeypatch.setenv("HUB_TEST_HOME", str(tmp_path))
+    monkeypatch.setenv("HUB_TEST_DATEI", ".env")
+    (tmp_path / ".env").write_text("X=1", encoding="utf-8")
+    for command in ("gc $env:HUB_TEST_HOME/.ssh/id_x", "type %HUB_TEST_HOME%/.ssh/id_x", f"cat {tmp_path.as_posix()}/$HUB_TEST_DATEI"):
+        assert check(Event("pre_tool", "s", ".", tool="shell", command=command)) is not None, command
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Backslash-Pfade nur unter Windows")
+def test_guard_expands_env_with_backslashes(tmp_path, monkeypatch):
+    (tmp_path / ".ssh").mkdir()
+    (tmp_path / ".ssh" / "id_x").write_text("k", encoding="utf-8")
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    assert check(Event("pre_tool", "s", ".", tool="shell", command="gc $env:USERPROFILE\\.ssh\\id_x")) is not None

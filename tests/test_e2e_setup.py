@@ -46,7 +46,8 @@ def test_init_writes_hooks_and_skill_links(setup):
     agent, env, home, content, demo = setup
     config = home / CONFIGS[agent]
     hooks = json.loads(config.read_text(encoding="utf-8"))["hooks"]
-    assert sorted(hooks) == ["PostToolUse", "PreToolUse", "SessionStart"]
+    expected = ["PostToolUse", "PreToolUse", "SessionStart"] + (["PostToolUseFailure"] if agent == "claude" else [])
+    assert sorted(hooks) == sorted(expected)
     for name in ("sync-wiki", "end-session"):
         link = home / SKILL_DIRS[agent] / name
         assert links.is_link(link)

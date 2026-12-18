@@ -18,7 +18,21 @@ def test_parse_claude_payloads():
     for name in ("Bash", "PowerShell"):
         ev = claude.parse("pre-tool", {**base, "tool_name": name, "tool_input": {"command": "ls"}})
         assert (ev.tool, ev.command) == ("shell", "ls")
-    assert claude.parse("pre-tool", {**base, "tool_name": "Grep", "tool_input": {}}) is None
+    for name in ("Grep", "Glob"):
+        ev = claude.parse("pre-tool", {**base, "tool_name": name, "tool_input": {"pattern": ".env", "path": "/w/.ssh/id_x"}})
+        assert (ev.tool, ev.paths) == ("read", ["/w/.ssh/id_x"])
+        ev = claude.parse("pre-tool", {**base, "tool_name": name, "tool_input": {"pattern": "*.env"}})
+        assert (ev.tool, ev.paths) == ("read", [])
+    assert claude.parse("pre-tool", {**base, "tool_name": "WebFetch", "tool_input": {}}) is None
+    ev = claude.parse("post-tool", {**base, "tool_name": "Bash", "tool_input": {"command": "ls"}, "hook_event_name": "PostToolUseFailure"})
+    assert (ev.kind, ev.tool) == ("post_tool", "shell")
+
+
+def test_hooks_cover_grep_glob_and_failures():
+    events = {event: (matcher, name) for event, matcher, name in claude.HOOKS}
+    assert "Grep" in events["PreToolUse"][0].split("|") and "Glob" in events["PreToolUse"][0].split("|")
+    assert "Grep" not in events["PostToolUse"][0].split("|")
+    assert events["PostToolUseFailure"] == events["PostToolUse"]
 
 
 def test_render_deny_is_json_exit_0():

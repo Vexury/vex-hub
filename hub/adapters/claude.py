@@ -13,11 +13,12 @@ END = "<!-- hub:end -->"
 EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
 HOOKS = (
     ("SessionStart", None, "session-start"),
-    ("PreToolUse", f"Read|{EDIT_TOOLS}|Bash|PowerShell", "pre-tool"),
+    ("PreToolUse", f"Read|Grep|Glob|{EDIT_TOOLS}|Bash|PowerShell", "pre-tool"),
     ("PostToolUse", f"{EDIT_TOOLS}|Bash|PowerShell", "post-tool"),
+    ("PostToolUseFailure", f"{EDIT_TOOLS}|Bash|PowerShell", "post-tool"),
 )
 _KINDS = {"session-start": "session_start", "pre-tool": "pre_tool", "post-tool": "post_tool"}
-_TOOLS = {"Read": "read", "Edit": "edit", "Write": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Bash": "shell", "PowerShell": "shell"}
+_TOOLS = {"Read": "read", "Grep": "read", "Glob": "read", "Edit": "edit", "Write": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Bash": "shell", "PowerShell": "shell"}
 
 
 def SKILLS_DIR(home: Path) -> Path:
@@ -39,7 +40,7 @@ def parse(event_name: str, payload: dict) -> Event | None:
     if tool == "shell":
         event.command = str(args.get("command") or "")
     else:
-        path = args.get("file_path") or args.get("notebook_path")
+        path = args.get("file_path") or args.get("notebook_path") or args.get("path")
         event.paths = [str(path)] if path else []
     if payload.get("tool_use_id"):
         event.tool_use_id = str(payload["tool_use_id"])

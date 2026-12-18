@@ -15,6 +15,9 @@ PATTERNS = [
 ]
 ALLOW = r'(^|[\\/])debug\.keystore$'
 TOKEN_SPLIT = re.compile(r'[\s"\'|;&<>()=]+')
+PS_VAR = re.compile(r'\$env:([A-Za-z_][A-Za-z0-9_]*)', re.I)
+CMD_VAR = re.compile(r'%([A-Za-z_][A-Za-z0-9_]*)%')
+BASH_DRIVE = re.compile(r'^/([A-Za-z])(?=/|$)')
 
 
 def _secret(path: str) -> bool:
@@ -23,8 +26,19 @@ def _secret(path: str) -> bool:
     return any(re.search(p, path, re.I) for p in PATTERNS)
 
 
+def _expand(token: str) -> str:
+    def env(m):
+        return os.environ.get(m.group(1), m.group(0))
+
+    token = CMD_VAR.sub(env, PS_VAR.sub(env, os.path.expanduser(token)))
+    token = os.path.expandvars(token)
+    if os.name == "nt":
+        token = BASH_DRIVE.sub(lambda m: f"{m.group(1).upper()}:", token)
+    return token
+
+
 def _absolute(token: str, cwd: str) -> str:
-    return os.path.join(cwd, os.path.expandvars(os.path.expanduser(token)))
+    return os.path.join(cwd, _expand(token))
 
 
 def _exists(token: str, cwd: str) -> bool:
@@ -49,6 +63,6 @@ def check(event: Event) -> str | None:
                 return _reason(path)
     elif event.tool == "shell":
         for token in TOKEN_SPLIT.split(event.command):
-            if token and _secret(token) and _exists(token, event.cwd):
+            if token and (_secret(token) or _secret(_expand(token))) and _exists(token, event.cwd):
                 return _reason(token)
     return None
