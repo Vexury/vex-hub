@@ -1,5 +1,9 @@
 import argparse
 import sys
+from datetime import date
+
+from hub import cockpit, wiki
+from hub.paths import load_paths
 
 COMMANDS = {
     "init": "Inhalts-Repo einrichten und Agenten anbinden",
@@ -17,12 +21,32 @@ def _unavailable(args: argparse.Namespace) -> int:
     return 1
 
 
+def _cockpit(args: argparse.Namespace) -> int:
+    paths = load_paths()
+    pages = wiki.load(paths.wiki) if paths.wiki.is_dir() else []
+    if not pages:
+        return 0
+    today = date.fromisoformat(args.today) if args.today else date.today()
+    if args.full:
+        text = cockpit.full(pages, today, paths.wiki)
+    else:
+        text = cockpit.brief(pages, today, paths.content, days=args.days)
+    if text:
+        print(text)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="hub", description="Persönlicher Wissens-Hub für Claude Code und Codex.")
     sub = parser.add_subparsers(dest="command", metavar="<befehl>", required=True)
     for name, text in COMMANDS.items():
         p = sub.add_parser(name, help=text, description=text)
         p.set_defaults(func=_unavailable)
+        if name == "cockpit":
+            p.add_argument("--full", action="store_true", help="alle Fristen, offenen Punkte und Wartungshinweise")
+            p.add_argument("--today", help="YYYY-MM-DD, für Tests")
+            p.add_argument("--days", type=int, default=30, help="Zeitraum der Fristen in Tagen")
+            p.set_defaults(func=_cockpit)
     return parser
 
 
