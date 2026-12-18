@@ -1,0 +1,37 @@
+from pathlib import Path
+
+import pytest
+
+ENGINE = Path(__file__).resolve().parent.parent
+FORBIDDEN = ["ListAgents", "NAS", "gegenprobe", "auslagern", "pruefen.py", "global.md", "~/.claude",
+             "Mor" + "itz", "vexury", "Vexury"]
+
+
+def _text(name):
+    return (ENGINE / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", ["sync-wiki", "end-session"])
+def test_skill_frontmatter_and_no_private_references(name):
+    text = _text(name)
+    assert text.startswith("---\nname: " + name)
+    head = text.split("---\n")[1]
+    assert [ln.split(":")[0] for ln in head.strip().splitlines()] == ["name", "description"]
+    for word in FORBIDDEN:
+        assert word not in text
+    assert "\u2014" not in text
+    assert len(text.splitlines()) < 120
+
+
+def test_end_session_never_stages_everything():
+    text = _text("end-session")
+    assert "add -A" not in text and "add ." not in text
+    assert "Hub-Session:" in text and "session-files" in text
+
+
+def test_sync_wiki_limits_match_engine():
+    from hub import wiki
+    text = _text("sync-wiki")
+    assert f"{wiki.MAX_LINE:,}".replace(",", ".") in text
+    assert str(wiki.MAX_ENTRIES) in text
+    assert f"{wiki.MAX_PAGE_BYTES // 1000} KB" in text

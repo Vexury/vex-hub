@@ -13,12 +13,13 @@ def make_skill(root, name, text="x"):
 
 
 def test_link_all_links_and_is_idempotent(hub_env, tmp_path):
-    make_skill(hub_env.skills, "a")
+    paths = replace(hub_env, engine=tmp_path / "eng")
+    make_skill(paths.skills, "a")
     dst = tmp_path / "agent-skills"
-    lines = skills.link_all(hub_env, dst)
+    lines = skills.link_all(paths, dst)
     assert len(lines) == 1 and "a" in lines[0]
     assert links.is_link(dst / "a")
-    assert skills.link_all(hub_env, dst) == []
+    assert skills.link_all(paths, dst) == []
 
 
 def test_link_all_content_overrides_engine(hub_env, tmp_path):
