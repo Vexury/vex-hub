@@ -4,7 +4,7 @@ import pytest
 
 ENGINE = Path(__file__).resolve().parent.parent
 FORBIDDEN = ["ListAgents", "NAS", "gegenprobe", "auslagern", "pruefen.py", "global.md", "~/.claude",
-             "Mor" + "itz", "vexury", "Vexury"]
+             "Mor" + "itz", "vexury", "Vexury", "Edit oder Write", "Hintergrund-Agent"]
 
 
 def _text(name):
@@ -33,5 +33,16 @@ def test_sync_wiki_limits_match_engine():
     from hub import wiki
     text = _text("sync-wiki")
     assert f"{wiki.MAX_LINE:,}".replace(",", ".") in text
-    assert str(wiki.MAX_ENTRIES) in text
+    assert f"{wiki.MAX_ENTRIES} Einträge" in text
     assert f"{wiki.MAX_PAGE_BYTES // 1000} KB" in text
+
+
+def test_skills_are_agent_neutral_and_robust():
+    sync, end = _text("sync-wiki"), _text("end-session")
+    for text in (sync, end):
+        assert '"/' not in text
+    assert ".git/session-files/" in sync
+    assert "git push -u" in end
+    assert "git pull --rebase --autostash" in end and "git rebase --abort" in end
+    assert "Nur Marker und `monatlich zum N.` zählen im Cockpit" in sync
+    assert "ungewöhnlich frische" not in sync

@@ -1,6 +1,6 @@
 ---
 name: sync-wiki
-description: Überträgt dauerhafte Erkenntnisse der aktuellen Session in die passende Wiki-Seite des Hubs. Aufrufen am Session-Ende oder wenn eine Entscheidung gefallen ist ("sync wiki", "trag das ins Wiki ein", "/sync-wiki").
+description: Überträgt dauerhafte Erkenntnisse der aktuellen Session in die passende Wiki-Seite des Hubs. Aufrufen am Session-Ende oder wenn eine Entscheidung gefallen ist ("sync wiki", "trag das ins Wiki ein", "sync-wiki").
 ---
 
 # sync-wiki
@@ -12,7 +12,7 @@ Ziel: Das Wiki bleibt die Wahrheit über die Projekte, ohne dass es von Hand gep
 2. Die aktuelle Seite vollständig lesen.
 3. Aus der Session sammeln, was in einem Monat noch gilt (siehe "Was ins Wiki gehört" und "Offene Punkte").
 4. Vorschlag zeigen: Diff alt/neu je Abschnitt, dazu je Seite die Bilanz `offen: vorher -> nachher, +neu / -erledigt`. Erst nach dem Okay des Nutzers schreiben.
-5. Vor dem Schreiben prüfen, ob eine andere Session dieselbe Seite bearbeitet (`git status`, ungewöhnlich frische Änderungen). Wenn ja, den Nutzer fragen, statt darüber hinwegzuschreiben.
+5. Vor dem Schreiben prüfen, ob eine andere Session dieselbe Seite bearbeitet: Zeigt `git status --short` die Seite als geändert, steht sie aber nicht in der Liste dieser Session (`.git/session-files/<id>.txt`, ID aus der Zeile `Hub-Session:`), stammt die Änderung von jemand anderem. Dann den Nutzer fragen, statt darüber hinwegzuschreiben. Die Prüfung direkt vor dem Schreiben wiederholen.
 6. Schreiben nach "Schreibregeln", "Marker" und "Links".
 7. Mit `hub cockpit --full` prüfen, dass keine Grenze gerissen wird und keine toten Links oder Marker-Fehler gemeldet werden.
 8. Kam eine Korrektur an der Arbeitsweise, die überall gelten soll, separat fragen, ob sie in die Regeldatei des Hubs (`AGENTS.md`) gehört. Nie ungefragt dort schreiben.
@@ -48,7 +48,7 @@ Commit und Push macht `end-session`, nicht dieser Skill.
 - Grenzen (das Cockpit meldet sie): Eine Zeile über 1.200 Zeichen oder ein Abschnitt über 30 Einträge heißt verdichten oder aufteilen, bevor etwas dazukommt. Eine Seite über 30 KB wird geteilt statt weiter ergänzt: zusammengehörige Zeilen wörtlich auf eine Unterseite verschieben, im Original darauf verweisen, beim Teilen nie zusammenfassen.
 
 ## Marker
-- Fristen immer mit Marker am Zeilenende: `frist:YYYY-MM-DD` (bis dahin muss etwas passieren) oder `termin:YYYY-MM-DD` (fester Termin). Nur Marker zählen im Cockpit, ein Datum ohne Marker ist nur Text.
+- Fristen immer mit Marker am Zeilenende: `frist:YYYY-MM-DD` (bis dahin muss etwas passieren) oder `termin:YYYY-MM-DD` (fester Termin). Nur Marker und `monatlich zum N.` zählen im Cockpit, ein Datum ohne Marker ist nur Text.
 - Wiederkehrende Aufgaben: offener Punkt mit `monatlich zum N.` im Text. Das Cockpit zeigt den nächsten N. als Frist, der Punkt bleibt offen.
 - Für den laufenden Monat erledigt: `erledigt:YYYY-MM` ans Zeilenende setzen oder ersetzen, nie `[x]`. Das Cockpit springt dann zum Folgemonat.
 - Einmalige Punkte abhaken (`- [x]`), dann zählt ihr Marker nicht mehr.
