@@ -193,3 +193,24 @@ def test_agents_md_is_short_and_has_fallback():
     assert 'Hub-Session:' in text and "hub context --cwd" in text
     assert "sync-wiki" in text and "end-session" in text
     assert (TEMPLATE / "CLAUDE.md").read_text(encoding="utf-8").strip() == "@AGENTS.md"
+
+
+def test_template_wiki_parses_with_real_wiki_code():
+    from datetime import date
+
+    from hub import wiki
+
+    pages = wiki.load(TEMPLATE / "wiki")
+    today = date(2026, 2, 5)
+    fristen = [d for d in wiki.deadlines(pages, today) if "monatlich" not in d.text]
+    assert sorted(d.date for d in fristen) == [date(2099, 3, 1), date(2099, 7, 31)]
+    assert not any(d.overdue for d in wiki.deadlines(pages, today))
+    monthly = [t for t in wiki.tasks(pages) if "monatlich zum 10." in t.text]
+    assert len(monthly) == 1 and monthly[0].ids == ["belege"]
+    deps = wiki.dependencies(pages)
+    assert len(deps) == 1 and deps[0].slug == "belege" and deps[0].state == "offen" and deps[0].blocker == monthly[0]
+    by_name = {p.name: p for p in pages}
+    assert "[[steuer]]" in "\n".join(by_name["beispiel-app"].lines)
+    assert "[[beispiel-app]]" in "\n".join(by_name["steuer"].lines)
+    m = wiki.maintenance(pages, today, TEMPLATE / "wiki")
+    assert m.missing_links == [] and m.stale == [] and m.duplicate_ids == []

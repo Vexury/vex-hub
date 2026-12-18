@@ -1,5 +1,5 @@
 # steuer
-Stand: 2026-01-15
+Stand: 2099-01-01
 
 ## Kurzfassung
 Lebensbereich: Steuererklärung und Belege. Beispielseite, bitte durch eigene Bereiche ersetzen.
@@ -12,8 +12,8 @@ Lebensbereich: Steuererklärung und Belege. Beispielseite, bitte durch eigene Be
 - 2026-01-12: Belege monatlich einsortieren statt im Dezember, weil sonst Rechnungen fehlen.
 
 ## Offen
-- [ ] Belege des Vormonats einsortieren monatlich zum 10. id:belege
-- [ ] Erklärung abschicken frist:2026-07-31 wartet:belege
+- [ ] Beispiel: Belege des Vormonats einsortieren monatlich zum 10. id:belege
+- [ ] Beispiel: Erklärung abschicken frist:2099-07-31 wartet:belege (Beispieldatum)
 
 ## Fallen und Gelerntes
 - Die Jahresbescheinigung der Bank kommt erst im Februar, vorher nichts abschließen.
