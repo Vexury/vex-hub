@@ -33,6 +33,8 @@ git -C "$HOME/hub" push -u origin main
 
 `init` legt das Inhalts-Repo mit dem Branch `main` an. Hast du es selbst angelegt und heißt der Branch anders (`git -C "$HOME/hub" branch --show-current`), diesen Namen einsetzen.
 
+Nur Codex: Codex führt Hooks erst aus, wenn du ihnen vertraut hast. Nach `init` Codex einmal starten, `/hooks` aufrufen und die drei Hooks von `hub.py` bestätigen. Ohne diesen Schritt bleibt Codex ohne Hub-Kontext und ohne Sperre, und es gibt keine Fehlermeldung. Ändert sich ein Hook-Befehl (neuer Python-Pfad, Motor verschoben), fragt `/hooks` erneut.
+
 Schritt 6: den Agenten in `$HOME/code/meine-app` starten. Beim Session-Start erscheinen die Zeilen `Hub-Session:`, `Hub:` (Ordner des Inhalts-Repos) und `Hub-Befehl:` (Aufruf des Motors) samt Kontext.
 
 Was `init` macht:
@@ -130,6 +132,8 @@ Die Hooks rufen Python mit festem Pfad auf. Nach einem Python-Upgrade in einen n
 Claude Code ist der Referenzpfad. Codex CLI besteht denselben Einrichtungstest, hat aber eine Lücke: Es gibt dort kein eigenes Lese-Werkzeug, Dateien werden über die Shell gelesen. Die Sperre prüft deshalb bei Shell-Befehlen jedes Wort, das wie eine geschützte Datei aussieht und tatsächlich existiert, auch nach dem Einsetzen von Variablen (`$HOME`, `$env:NAME`, `%NAME%`) und unter Windows mit Git-Bash-Pfaden wie `/c/...`. Das ist Token-Prüfung und umgehbar (zum Beispiel über Skripte oder Variablen). Der Guard ist eine Sicherung gegen Versehen, kein Schutz gegen böse Absicht.
 
 Agenten ohne Start-Hook bekommen den Kontext von Hand: `python <motor>/hub.py context --cwd <arbeitsordner>` gibt dasselbe aus (`<motor>` ist der Motor-Ordner, Standard `$HOME/vex-hub`; wo der Alias `hub` existiert, reicht `hub context --cwd <arbeitsordner>`). Die mitgelieferte `AGENTS.md` weist den Agenten mit dem vollen Aufruf an, das zu tun, wenn die Zeile `Hub-Session:` fehlt. Der Alias fehlt in der Shell des Agenten meist; die Zeile `Hub-Befehl:` im Kontext nennt deshalb den vollen Aufruf, den die Skills verwenden.
+
+Unter Codex ist im Sandbox-Modus `workspace-write` der Ordner `.git` schreibgeschützt. Commits im Hub (aus end-session) laufen deshalb erst nach deiner Freigabe in Codex.
 
 Die Tabelle aller Unterschiede, die Quellen und eine Anleitung zum Anschließen weiterer Agenten stehen in [docs/agenten.md](docs/agenten.md).
 

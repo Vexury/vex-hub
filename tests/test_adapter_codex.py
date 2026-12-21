@@ -67,9 +67,9 @@ def test_install_merges_existing_hooks_json(hub_env):
     hooks = json.loads(first)["hooks"]
     assert hooks["PreToolUse"][0] == {"matcher": "Bash", "hooks": [foreign]}
     assert len(hooks["PreToolUse"]) == 2
-    assert hooks["PreToolUse"][1] == {"matcher": "Bash|apply_patch", "hooks": [{"type": "command", "command": f"{PREFIX} hook codex pre-tool"}]}
+    assert hooks["PreToolUse"][1] == {"matcher": "Bash|apply_patch", "hooks": [{"type": "command", "command": f"{PREFIX} hook codex pre-tool", "commandWindows": '/py/python "/e/hub.py" hook codex pre-tool'}]}
     assert hooks["PostToolUse"][0]["matcher"] == "Bash|apply_patch"
-    assert hooks["SessionStart"] == [{"hooks": [{"type": "command", "command": f"{PREFIX} hook codex session-start"}]}]
+    assert hooks["SessionStart"] == [{"hooks": [{"type": "command", "command": f"{PREFIX} hook codex session-start", "commandWindows": '/py/python "/e/hub.py" hook codex session-start'}]}]
     assert codex.installed(hub_env)
     codex.install(hub_env, PREFIX)
     assert hooks_file(hub_env).read_text(encoding="utf-8") == first
@@ -100,3 +100,20 @@ def test_relative_patch_path_tracked_against_event_cwd(hub_env, tmp_path, monkey
     payload = json.dumps({"session_id": "sx", "cwd": str(hub_env.content), "tool_name": "apply_patch", "tool_input": {"command": patch}})
     assert events.run_hook("codex", "post-tool", payload, hub_env) == ("", "", 0)
     assert "wiki/a.md" in track.session_files(hub_env.content, "sx")
+
+
+def test_windows_command_never_starts_with_quote(monkeypatch):
+    prefix = '"C:/Program Files/Python314/python.exe" "C:/x y/hub.py"'
+    monkeypatch.setattr(codex, "_short_path", lambda p: "C:/PROGRA~1/PYTHON~1/python.exe")
+    assert codex.windows_command(f"{prefix} hook codex pre-tool") == 'C:/PROGRA~1/PYTHON~1/python.exe "C:/x y/hub.py" hook codex pre-tool'
+    monkeypatch.setattr(codex, "_short_path", lambda p: None)
+    assert codex.windows_command(f"{prefix} hook codex pre-tool") == 'python "C:/x y/hub.py" hook codex pre-tool'
+    assert codex.windows_command('C:/Py/python.exe "C:/x y/hub.py" hook codex pre-tool') == 'C:/Py/python.exe "C:/x y/hub.py" hook codex pre-tool'
+
+
+def test_install_respects_codex_home(hub_env, tmp_path, monkeypatch):
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path / "ch"))
+    codex.install(hub_env, PREFIX)
+    assert (tmp_path / "ch" / "hooks.json").exists()
+    assert not hooks_file(hub_env).exists()
+    assert codex.installed(hub_env)

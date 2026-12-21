@@ -82,21 +82,24 @@ Quellen: https://developers.openai.com/codex/hooks (leitet auf https://learn.cha
 - Matcher: SessionStart `startup|resume|clear|compact|fork`. Werkzeuge `Bash` und `apply_patch`; `Edit` und `Write` gelten als Aliase für `apply_patch`; MCP als `mcp__<server>__<tool>`.
 - Blockieren: PreToolUse mit Exit 2 und Begründung auf stderr, oder `hookSpecificOutput.permissionDecision = "deny"`. Der Motor nutzt Exit 2.
 - Kontext: SessionStart-Klartext auf stdout oder `hookSpecificOutput.additionalContext` wird als Entwickler-Kontext angehängt. Standardgrenze etwa 2.500 Token (`additionalContextLimit`).
-- Shell unter Windows: ohne eigene Einstellung `cmd.exe /C` (Programm aus `COMSPEC`), unter Unix `$SHELL -lc` bzw. `/bin/sh`. Die Befehlszeile wird roh in Anführungszeichen übergeben. Der Quellcode kennt außerdem eine konfigurierbare Shell (`CommandShell`) mit PowerShell-Sonderbehandlung; wo sie gesetzt wird, ist nicht geprüft.
+- Shell unter Windows: ohne eigene Einstellung `cmd.exe /c`, unter Unix `$SHELL -lc` bzw. `/bin/sh`. Getestet mit Codex 0.179 unter Windows: Codex nimmt das erste Wort des Befehls (bis zum ersten Leerzeichen, Anführungszeichen zählen nicht) als Programm, sucht es über `PATH` und `PATHEXT`, setzt es selbst in Anführungszeichen und hängt den Rest unverändert an. Ein Befehl, der mit `"` beginnt, scheitert deshalb immer, ohne Meldung außer `hook: SessionStart Failed`. Beginnt das erste Wort mit `cmd`, zerlegt Codex den Rest nach Shell-Regeln neu.
 - Skills: Benutzer `$HOME/.agents/skills`. `~/.codex/skills` steht in der aktuellen Doku nicht mehr. Symlinks auf Skill-Ordner werden gefolgt. `SKILL.md` braucht `name` und `description`.
+- Vertrauen: Codex führt Hooks erst aus, wenn der Nutzer ihnen einmal vertraut hat (`/hooks` in der Codex-Oberfläche). Das Vertrauen hängt am Hash des Hooks; ein geänderter Befehl (neuer Python-Pfad, neuer Motor-Ordner) muss erneut bestätigt werden. Nicht vertraute Hooks werden ohne Hinweis übersprungen. `codex exec --dangerously-bypass-hook-trust` überspringt die Prüfung für einen Aufruf (nur für Tests).
+- Sandbox: Im Modus `workspace-write` ist `.git` auch in freigegebenen Ordnern schreibgeschützt. Commits im Hub (end-session, `project add`) brauchen deshalb eine Freigabe in Codex. Hooks selbst laufen außerhalb der Sandbox.
+- Skills: Junctions auf Skill-Ordner werden gefolgt (getestet mit Codex 0.179 unter Windows).
 - Globale Anweisungen: `~/.codex/AGENTS.md` (aus früherer Quellcode-Recherche, nicht erneut belegt).
 
 ### Folgen für den Motor
 
 - Hook-Befehle nach dem kleinsten gemeinsamen Nenner: Unter Windows startet Codex mit `cmd.exe`, Claude mit Git Bash oder PowerShell. Darum Schrägstriche in Pfaden, doppelte Anführungszeichen nur bei Leerzeichen, keine Bash- oder PowerShell-Syntax, nur `python "<pfad>/hub.py" hook <agent> <ereignis>`.
-- Codex unter Windows braucht keinen Ersatzweg über `hub context`.
+- Codex unter Windows braucht keinen Ersatzweg über `hub context`, aber ein eigenes Feld `commandWindows`: Der Motor setzt dort den Python-Pfad ohne Anführungszeichen ein, bei Leerzeichen im Pfad die kurze 8.3-Form (`C:/PROGRA~1/...`), und wenn es die nicht gibt, `python` aus dem `PATH`.
+- Der Motor schreibt die Codex-Hooks nach `$CODEX_HOME/hooks.json`, ohne `CODEX_HOME` nach `~/.codex/hooks.json`.
 - Shell-Sperre unter Windows: Wörter mit `$env:NAME`, `%NAME%` oder `$NAME` werden vor der Prüfung eingesetzt, Git-Bash-Pfade wie `/c/Users/...` als `C:/Users/...` gelesen.
 
 ## Offene Punkte
 
 - [ ] PowerShell als Hook-Shell bei Claude Code ohne Git Bash: Ein Befehl, der mit einem Text in Anführungszeichen beginnt (Pfad mit Leerzeichen, zum Beispiel `C:/Users/Jörg Müller`), wird dort als Ausdruck gewertet und scheitert. Getestet sind cmd und Git Bash. Ersatz bei Bedarf: dem Befehl in der Konfiguration ein `&` voranstellen.
-- [ ] Schreibt Codex Befehle mit Leerzeichen im Pfad korrekt an `cmd.exe` durch (die Befehlszeile wird in Anführungszeichen umschlossen)? Mit echtem Codex-Lauf prüfen, der Einrichtungstest startet die Befehle nur über `shell=True`.
 - [ ] Claude Code: Gibt es ein Werkzeug `MultiEdit`? Die Doku nennt es nicht. Bleibt es ohne Beleg, aus dem Matcher in `hub/adapters/claude.py` entfernen.
-- [ ] Werden Junctions für Skill-Ordner von Claude Code und Codex gefolgt, oder braucht es Symlinks?
+- [ ] Folgt Claude Code Junctions für Skill-Ordner, oder braucht es Symlinks? (Codex folgt ihnen.)
 - [ ] `~/.codex/AGENTS.md` als Ort der globalen Codex-Anweisungen gegen die Doku belegen.
 - [ ] Feld `tool_input.command` bei `apply_patch` in einem echten Codex-Lauf bestätigen.

@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
 from hub.adapters import _hookfile
@@ -56,7 +58,29 @@ def render(event_name: str, result: Result) -> tuple[str, str, int]:
 
 
 def _hooks_file(paths: HubPaths) -> Path:
-    return paths.home / ".codex" / "hooks.json"
+    home = os.environ.get("CODEX_HOME")
+    return (Path(home) if home else paths.home / ".codex") / "hooks.json"
+
+
+def _short_path(path: str) -> str | None:
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    buf = ctypes.create_unicode_buffer(1024)
+    if not ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf)):
+        return None
+    short = buf.value.replace("\\", "/")
+    return short if " " not in short else None
+
+
+def windows_command(command: str) -> str:
+    exe = _hookfile.interpreter(command)
+    stripped = command.strip()
+    rest = stripped[len(exe) + 2:] if stripped.startswith('"') else stripped[len(exe):]
+    if " " in exe:
+        exe = _short_path(exe) or "python"
+    return exe + rest
 
 
 def install(paths: HubPaths, command_prefix: str) -> list[str]:
@@ -64,7 +88,11 @@ def install(paths: HubPaths, command_prefix: str) -> list[str]:
     groups: dict[str, list[dict]] = {}
     for event, matcher, name in HOOKS:
         group: dict = {} if matcher is None else {"matcher": matcher}
-        group["hooks"] = [{"type": "command", "command": f"{command_prefix} hook codex {name}"}]
+        command = f"{command_prefix} hook codex {name}"
+        hook = {"type": "command", "command": command}
+        if windows_command(command) != command:
+            hook["commandWindows"] = windows_command(command)
+        group["hooks"] = [hook]
         groups[event] = [group]
     if _hookfile.merge_hooks(file, groups):
         return [f"Codex: Hooks in {file.as_posix()} eingetragen"]

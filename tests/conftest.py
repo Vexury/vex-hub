@@ -12,6 +12,7 @@ def hub_env(tmp_path, monkeypatch) -> HubPaths:
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.delenv("HUB_CONTENT", raising=False)
+    monkeypatch.delenv("CODEX_HOME", raising=False)
     content = home / "hub"
     (content / "wiki").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(content)], check=True)
