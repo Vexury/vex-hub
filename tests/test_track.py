@@ -116,3 +116,11 @@ def test_prune_tolerates_vanishing_files(hub_env, monkeypatch):
 
     monkeypatch.setattr(Path, "stat", vanish)
     track._prune(c)
+
+
+def test_session_list_uses_lf_line_endings(hub_env):
+    c = repo(hub_env)
+    post(c, ev("edit", paths=[str(c / "wiki" / "a.md")]))
+    post(c, ev("edit", paths=[str(c / "wiki" / "b.md")], tid="t2"))
+    raw = (c / ".git" / "session-files" / "s1.txt").read_bytes()
+    assert raw == b"wiki/a.md\nwiki/b.md\n"

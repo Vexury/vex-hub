@@ -63,7 +63,7 @@ def _record(content: Path, sid: str, paths: list) -> None:
         if p not in known and p not in new:
             new.append(p)
     if new:
-        with f.open("a", encoding="utf-8") as fh:
+        with f.open("a", encoding="utf-8", newline="\n") as fh:
             fh.writelines(p + "\n" for p in new)
 
 
