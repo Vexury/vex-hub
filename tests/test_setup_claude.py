@@ -47,7 +47,7 @@ def test_install_merges_existing_settings(hub_env):
     assert len(pre) == 2
     assert pre[1]["hooks"] == [{"type": "command", "command": f"{PREFIX} hook claude pre-tool"}]
     assert "matcher" not in data["hooks"]["SessionStart"][0]
-    assert data["hooks"]["PostToolUse"][0]["matcher"] == "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"
+    assert data["hooks"]["PostToolUse"][0]["matcher"] == "Edit|Write|NotebookEdit|Bash|PowerShell"
     assert first.endswith("\n")
     assert claude.installed(hub_env)
     claude.install(hub_env, PREFIX)

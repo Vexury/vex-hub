@@ -25,5 +25,6 @@ Alle Pfade gelten relativ zum Inhalts-Repo (dem Hub). Die Session-ID steht in de
 6. **Urteil:** Als letzte Zeile genau eins von beiden:
    - `Kannst schließen.` mit einem Halbsatz, was committet und gepusht wurde (zum Beispiel "1 Commit im Hub gepusht").
    - `Noch nicht schließen:` gefolgt von einer kurzen Liste der offenen Punkte, darunter etwaige "offene Änderungen" in Projekt-Repos.
+   Fremde Änderungen im Hub verhindern `Kannst schließen.` nicht, sie werden davor nur genannt.
 
 Keine Zusammenfassung der Session, kein Ausblick. Der Agent kann die Session nicht selbst beenden; nach `Kannst schließen.` beendet der Nutzer sie selbst.

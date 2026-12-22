@@ -22,6 +22,7 @@ OPEN_RX = re.compile(r"^- \[ \] (.*)")
 DONE_RX = re.compile(r"^\s*- \[[xX]\] ")
 MARK_RX = re.compile(r"\b(frist|termin):(20\d{2}-[01]\d-[0-3]\d)\b")
 LINK_RX = re.compile(r"\[\[([^\]|#]+)")
+INLINE_CODE_RX = re.compile(r"`[^`]*`")
 MONTHLY_RX = re.compile(r"\bmonatlich (?:zum|am) ([0-3]?\d)\.", re.IGNORECASE)
 DONE_MONTH_RX = re.compile(r"\berledigt:(20\d{2})-([01]\d)\b")
 TASK_RX = re.compile(r"^\s*- \[([ xX])\] (.*)")
@@ -261,7 +262,7 @@ def maintenance(pages, today, wiki: Path) -> Maintenance:
         if pg.stand and (today - pg.stand).days > STALE_DAYS:
             m.stale.append((pg.name, pg.stand))
         for ln in pg.lines:
-            for target in LINK_RX.findall(ln):
+            for target in LINK_RX.findall(INLINE_CODE_RX.sub("", ln)):
                 if target.strip() not in names:
                     m.missing_links.append((pg.name, target.strip()))
             m.bad_markers += [(pg.name, marker) for marker in bad_markers(ln)]

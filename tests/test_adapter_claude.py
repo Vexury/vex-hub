@@ -10,7 +10,7 @@ def test_parse_claude_payloads():
     assert (ev.kind, ev.session_id, ev.cwd, ev.source) == ("session_start", "s1", "/w", "resume")
     ev = claude.parse("pre-tool", {**base, "tool_name": "Read", "tool_input": {"file_path": "/w/a.txt"}})
     assert (ev.kind, ev.tool, ev.paths) == ("pre_tool", "read", ["/w/a.txt"])
-    for name in ("Edit", "Write", "MultiEdit"):
+    for name in ("Edit", "Write", "NotebookEdit"):
         ev = claude.parse("post-tool", {**base, "tool_name": name, "tool_input": {"file_path": "/w/b.txt"}})
         assert (ev.kind, ev.tool, ev.paths) == ("post_tool", "edit", ["/w/b.txt"])
     ev = claude.parse("pre-tool", {**base, "tool_name": "NotebookEdit", "tool_input": {"notebook_path": "/w/n.ipynb"}})

@@ -70,6 +70,11 @@ def test_maintenance_flags_stale_and_missing_links(tmp_path):
     assert m.missing_links == [("a", "nope")]
 
 
+def test_link_in_inline_code_is_not_dead(tmp_path):
+    page(tmp_path, "a", "# A\nStand: 2026-09-04\n- Verweise als `[[slug]]`, siehe [[nope]]\n")
+    assert maintenance(load(tmp_path), TODAY, tmp_path).missing_links == [("a", "nope")]
+
+
 def test_link_to_underscore_page_is_not_dead(tmp_path):
     page(tmp_path, "_template", "# T\n")
     page(tmp_path, "a", "# A\nStand: 2026-09-04\n- Vorlage [[_template]]\n")

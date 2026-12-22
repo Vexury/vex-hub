@@ -11,7 +11,7 @@ CONTEXT_BUDGET = 9500
 INCLUDE_PROFILE = False
 BEGIN = "<!-- hub:begin -->"
 END = "<!-- hub:end -->"
-EDIT_TOOLS = "Edit|Write|MultiEdit|NotebookEdit"
+EDIT_TOOLS = "Edit|Write|NotebookEdit"
 HOOKS = (
     ("SessionStart", None, "session-start"),
     ("PreToolUse", f"Read|Grep|Glob|{EDIT_TOOLS}|Bash|PowerShell", "pre-tool"),
@@ -19,7 +19,7 @@ HOOKS = (
     ("PostToolUseFailure", f"{EDIT_TOOLS}|Bash|PowerShell", "post-tool"),
 )
 _KINDS = {"session-start": "session_start", "pre-tool": "pre_tool", "post-tool": "post_tool"}
-_TOOLS = {"Read": "read", "Grep": "read", "Glob": "read", "Edit": "edit", "Write": "edit", "MultiEdit": "edit", "NotebookEdit": "edit", "Bash": "shell", "PowerShell": "shell"}
+_TOOLS = {"Read": "read", "Grep": "read", "Glob": "read", "Edit": "edit", "Write": "edit", "NotebookEdit": "edit", "Bash": "shell", "PowerShell": "shell"}
 
 
 def SKILLS_DIR(home: Path) -> Path:
