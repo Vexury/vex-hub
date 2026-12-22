@@ -33,6 +33,10 @@ def test_end_session_foreign_changes_do_not_block_closing():
     assert "Fremde Änderungen im Hub verhindern `Kannst schließen.` nicht" in _text("end-session")
 
 
+def test_end_session_without_own_changes_does_not_ask():
+    assert "Fehlt nur die Datei und hat diese Session nach ihrem eigenen Verlauf nichts im Hub geändert" in _text("end-session")
+
+
 def test_sync_wiki_limits_match_engine():
     from hub import wiki
     text = _text("sync-wiki")

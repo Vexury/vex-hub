@@ -15,7 +15,8 @@ Alle Pfade gelten relativ zum Inhalts-Repo (dem Hub). Die Session-ID steht in de
    - Gibt es keine, nur "Wiki: nichts Neues" melden und nicht nachfragen.
 2. **Hub-Commit:**
    - Die Dateien dieser Session stehen in `.git/session-files/<id>.txt`, ein Pfad pro Zeile, relativ zum Hub. Mit `git status --short` abgleichen und nur Pfade nehmen, die tatsächlich geändert sind. Dazu zählen alle Datei-Änderungen der Session.
-   - Fehlt die Zeile `Hub-Session:` oder die Datei, nicht raten: `git status --short` zeigen und fragen, welche Dateien zur Session gehören.
+   - Fehlt nur die Datei und hat diese Session nach ihrem eigenen Verlauf nichts im Hub geändert, gibt es nichts zu committen: weiter mit Schritt 3, geänderte Dateien in `git status` sind fremd.
+   - Fehlt die Zeile `Hub-Session:`, oder fehlt die Datei, obwohl die Session im Hub geschrieben hat, nicht raten: `git status --short` zeigen und fragen, welche Dateien zur Session gehören.
    - Danach `<Hub-Befehl> cockpit --full` ausführen. Meldet es Grenzverstöße, tote Links oder Marker-Fehler auf den geänderten Seiten, vor dem Commit klären.
    - Nur diese Dateien mit `git add <Datei> <Datei>` einzeln stagen und mit sprechender Nachricht committen. Nie alles auf einmal stagen: oft laufen mehrere Sessions parallel im selben Hub. Commit-Konventionen aus der `AGENTS.md` des Hubs beachten.
    - Übrige Änderungen in `git status` gehören anderen Sessions oder dem Nutzer: nur melden, nicht anfassen.
