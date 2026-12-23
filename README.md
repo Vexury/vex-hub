@@ -20,7 +20,7 @@ PowerShell (läuft in Windows PowerShell 5.1 und 7; unter Bash `$HOME` genauso v
 
 ```
 # 1. Motor holen
-git clone <url-dieses-repos> "$HOME/vex-hub"
+git clone https://github.com/Vexury/vex-hub.git "$HOME/vex-hub"
 # 2. Inhalts-Repo anlegen, Agenten anbinden
 python "$HOME/vex-hub/hub.py" init
 # 3. Projekt verknüpfen
