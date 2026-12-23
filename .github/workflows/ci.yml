@@ -22,3 +22,20 @@ jobs:
           git config --global user.name "CI Test"
           git config --global user.email "ci@example.com"
       - run: python -m pytest -q
+
+  readme:
+    name: Einrichtung nach README (${{ matrix.shell }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python tests/readme_setup.py ${{ matrix.shell }}
